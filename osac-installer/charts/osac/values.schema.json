@@ -2050,8 +2050,8 @@
               "properties": {
                 "url": {
                   "type": "string",
-                  "description": "Fulfillment API URL",
-                  "default": "https://fulfillment-internal-api:8001"
+                  "description": "Fulfillment API URL. Empty derives it from the ingress driver (gatewayapi: the CIO-managed Gateway's Service; envoy: fulfillment-internal-api:8001); an explicit value overrides both modes.",
+                  "default": ""
                 },
                 "certs": {
                   "type": "object",
