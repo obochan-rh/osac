@@ -231,7 +231,7 @@ endif
 # (scripts/gateway-bridge.sh). The gatewayapi driver is experimental:
 # replacing a gateway Pod can leave the bridge EndpointSlices pointing at
 # old addresses until the installer is re-run (manual recovery).
-INGRESS_DRIVER ?= envoy
+INGRESS_DRIVER ?= gatewayapi
 GATEWAY_NAMESPACE ?= openshift-ingress
 # Release-qualified by default: gateway-namespace objects are shared between
 # releases and must not collide (the chart computes the same default).
