@@ -15,7 +15,6 @@ package m360
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"io"
@@ -28,6 +27,7 @@ import (
 	"time"
 
 	"github.com/osac-project/osac/fulfillment-service/internal/billing"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 )
 
 const (
@@ -54,7 +54,8 @@ type client struct {
 func newClient(cfg billing.Config, logger *slog.Logger) *client {
 	// The clone keeps the default proxy and timeouts; nil RootCAs means the system roots.
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: cfg.RootCAs}
+	transport.TLSClientConfig = tlsconfig.NewClientTLSConfig()
+	transport.TLSClientConfig.RootCAs = cfg.RootCAs
 	return &client{
 		cfg: cfg,
 		http: &http.Client{

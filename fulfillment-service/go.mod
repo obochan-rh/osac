@@ -46,6 +46,7 @@ require (
 	github.com/onsi/gomega v1.44.0
 	github.com/osac-project/osac/bare-metal-fulfillment-operator v0.0.0-00010101000000-000000000000
 	github.com/osac-project/osac/osac-operator/api v0.0.7
+	github.com/osac-project/osac/pkg v0.0.0
 	github.com/osac-project/osac/proto v0.0.0
 	github.com/pkg/errors v0.9.1
 	github.com/pressly/goose/v3 v3.30.2
@@ -223,5 +224,6 @@ exclude google.golang.org/genproto v0.0.0-20201019141844-1ed22bb0c154
 replace (
 	github.com/osac-project/osac/bare-metal-fulfillment-operator => ../bare-metal-fulfillment-operator
 	github.com/osac-project/osac/osac-operator/api => ../osac-operator/api
+	github.com/osac-project/osac/pkg => ../pkg
 	github.com/osac-project/osac/proto => ../proto
 )
