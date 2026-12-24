@@ -14,7 +14,6 @@ language governing permissions and limitations under the License.
 package kafka
 
 import (
-	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -22,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/IBM/sarama"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"github.com/xdg-go/scram"
 )
 
@@ -55,7 +55,7 @@ func (c Config) Configure(sc *sarama.Config) error {
 
 func configureTLS(sc *sarama.Config, caCertPath string) error {
 	sc.Net.TLS.Enable = true
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	tlsCfg := tlsconfig.NewClientTLSConfig()
 	if caCertPath != "" {
 		caCert, err := os.ReadFile(caCertPath)
 		if err != nil {

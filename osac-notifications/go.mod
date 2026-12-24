@@ -9,6 +9,7 @@ require (
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/onsi/ginkgo/v2 v2.33.1
 	github.com/onsi/gomega v1.42.1
+	github.com/osac-project/osac/pkg v0.0.0-00010101000000-000000000000
 	github.com/osac-project/osac/proto v0.0.0-00010101000000-000000000000
 	github.com/xdg-go/scram v1.4.0
 	golang.org/x/oauth2 v0.36.0
@@ -61,4 +62,5 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260911204522-f61a6ca850bd // indirect
 )
 
+replace github.com/osac-project/osac/pkg => ../pkg
 replace github.com/osac-project/osac/proto => ../proto

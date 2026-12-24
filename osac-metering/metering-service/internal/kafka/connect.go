@@ -2,7 +2,6 @@ package kafka
 
 import (
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -13,6 +12,7 @@ import (
 	"github.com/IBM/sarama"
 
 	"github.com/osac-project/osac-metering/internal/topics"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 )
 
 type ConnectionConfig struct {
@@ -224,7 +224,7 @@ func ConfigureTLS(sc *sarama.Config, enabled bool, caCertPath string) error {
 		return nil
 	}
 	sc.Net.TLS.Enable = true
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	tlsCfg := tlsconfig.NewClientTLSConfig()
 	if caCertPath != "" {
 		caCert, err := os.ReadFile(caCertPath)
 		if err != nil {

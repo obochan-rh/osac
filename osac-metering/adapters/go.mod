@@ -3,6 +3,7 @@ module github.com/osac-project/osac-metering/adapters
 go 1.27.4
 
 require (
+	github.com/osac-project/osac/pkg v0.0.0
 	github.com/IBM/sarama v1.62.0
 	github.com/cloudevents/sdk-go/v2 v2.16.2
 	github.com/go-logr/logr v1.4.4
@@ -58,3 +59,4 @@ require (
 )
 
 replace github.com/osac-project/osac-metering/schema => ../schema
+replace github.com/osac-project/osac/pkg => ../../pkg
