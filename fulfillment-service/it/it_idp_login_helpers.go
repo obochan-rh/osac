@@ -726,10 +726,11 @@ func (t *Tool) simulateOIDCLoginWithRequestParams(
 	httpClient := &http.Client{
 		Jar: jar,
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{
-				RootCAs:    t.caPool.Pool(),
-				MinVersion: tls.VersionTLS12,
-			},
+			TLSClientConfig: func() *tls.Config {
+				loginTLSConfig := tlsconfig.NewClientTLSConfig()
+				loginTLSConfig.RootCAs = t.caPool.Pool()
+				return loginTLSConfig
+			}(),
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
