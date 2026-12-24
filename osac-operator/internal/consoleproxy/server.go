@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"golang.org/x/sync/errgroup"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/rest"
@@ -95,10 +96,7 @@ func (s *Server) Run(ctx context.Context) error {
 		Addr:              fmt.Sprintf(":%d", s.port),
 		Handler:           apiHandler,
 		ReadHeaderTimeout: 5 * time.Second,
-		TLSConfig: &tls.Config{
-			ClientAuth: tls.RequestClientCert,
-			MinVersion: tls.VersionTLS12,
-		},
+		TLSConfig:         consoleProxyTLSConfig(),
 		// Disable HTTP/2 so WebSocket upgrade works.
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){},
 	}
@@ -233,4 +231,12 @@ func newProbeMux(probes *probeState) *http.ServeMux {
 func writeProbeOK(w http.ResponseWriter) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte("ok"))
+}
+
+// consoleProxyTLSConfig returns the TLS configuration for the console
+// proxy API server: the OSAC floor with client certificates requested.
+func consoleProxyTLSConfig() *tls.Config {
+	config := tlsconfig.NewServerTLSConfig(tls.Certificate{}, nil)
+	config.ClientAuth = tls.RequestClientCert
+	return config
 }

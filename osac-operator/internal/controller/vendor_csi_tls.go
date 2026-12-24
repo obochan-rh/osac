@@ -18,7 +18,6 @@ package controller
 
 import (
 	"bytes"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
@@ -33,6 +32,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/osac-project/osac/osac-operator/api/v1alpha1"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 )
 
 // ErrVendorCSITrustUnavailable reports a missing or invalid local vendor CSI CA bundle.
@@ -57,11 +57,10 @@ func (p *VastVendorProvisioner) transportCredentials(endpoint string, protocol v
 	if err != nil {
 		return nil, err
 	}
-	return credentials.NewTLS(&tls.Config{
-		MinVersion: tls.VersionTLS13,
-		RootCAs:    roots,
-		ServerName: host,
-	}), nil
+	vendorTLSConfig := tlsconfig.NewClientTLSConfig()
+	vendorTLSConfig.RootCAs = roots
+	vendorTLSConfig.ServerName = host
+	return credentials.NewTLS(vendorTLSConfig), nil
 }
 
 func loadVendorCSICAPool(path string) (*x509.CertPool, error) {

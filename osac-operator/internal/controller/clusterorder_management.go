@@ -41,6 +41,7 @@ import (
 
 	"github.com/osac-project/osac/osac-operator/api/v1alpha1"
 	"github.com/osac-project/osac/osac-operator/internal/controller/assistedservice"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 )
 
 const (
@@ -729,11 +730,10 @@ func probeManagementEndpoint(
 			lastErr = err
 			continue
 		}
-		tlsConnection := tls.Client(connection, &tls.Config{
-			ServerName: serverName,
-			RootCAs:    rootCAs,
-			MinVersion: tls.VersionTLS12,
-		})
+		probeTLSConfig := tlsconfig.NewClientTLSConfig()
+		probeTLSConfig.ServerName = serverName
+		probeTLSConfig.RootCAs = rootCAs
+		tlsConnection := tls.Client(connection, probeTLSConfig)
 		err = handshakeAndClose(ctx, tlsConnection)
 		if err == nil {
 			return nil
