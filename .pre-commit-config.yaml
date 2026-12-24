@@ -103,3 +103,8 @@ repos:
     language: system
     files: ^osac-metering/adapters/(.*\.go|\.golangci\.yml|Makefile|go\.(mod|sum))$
     entry: make -C osac-metering/adapters lint
+  - id: osac-tls-floor
+    name: OSAC TLS floor (no explicit below-floor MinVersion)
+    language: system
+    files: \.go$
+    entry: bash -c 'out=$(grep -nHE "MinVersion:[[:space:]]*tls\.VersionTLS1(0|1|2)\b" "$@" | grep -v "nolint:osac-tls-floor" || true); if [ -n "$out" ]; then echo "explicit below-floor TLS MinVersion (use the shared tlsconfig package; registered exceptions carry nolint:osac-tls-floor):"; echo "$out"; exit 1; fi' bash
