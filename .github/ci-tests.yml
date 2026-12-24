@@ -13,6 +13,12 @@
 # timeout         minutes before the job is cancelled (default 360)
 # pr_repetitions  pull requests only: parallel repetitions of the suite (default 1). Other callers keep one execution.
 # fulfillment_group_count  Fulfillment only: area groups per execution, each running discovery independently.
+- id: Unit tests (osac-pkg)
+  group: unit
+  kind: go-unit
+  dir: pkg
+  cmd: go test ./...
+  filters: [code, unit-tests-pkg]
 - id: Unit tests (fulfillment-service)
   group: unit
   kind: go-unit
