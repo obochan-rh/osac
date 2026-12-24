@@ -35,8 +35,9 @@ type exceptionEntry struct {
 
 // registry maps approved target IDs to their exception entries. Entries
 // are added via RegisterException at package init time from the target's
-// owning component; a runtime exception without a registered (and
-// policy-file) entry fails the CI drift check.
+// owning component; NewExceptionTLSConfig refuses unregistered targets.
+// The CI drift check against the planned tls-policy.yaml is delivered by
+// the exception-policy story (OSAC-8702).
 var registry = map[string]exceptionEntry{}
 
 // RegisterException records an approved exception for one target ID. It

@@ -17,7 +17,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -441,9 +440,7 @@ func (t *Tool) waitForMCPReady(ctx context.Context, rawURL string) error {
 		return errors.New("IT_MCP_DEPLOYED_URL must be an HTTPS root URL")
 	}
 	t.logger.DebugContext(ctx, "Checking MCP endpoint", "url", endpoint)
-	transport := &http.Transport{TLSClientConfig: &tls.Config{
-		RootCAs: t.caPool.Pool(), MinVersion: tls.VersionTLS12,
-	}}
+	transport := &http.Transport{TLSClientConfig: tlsconfig.NewClientTLSConfig()}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{
 		Transport: transport,

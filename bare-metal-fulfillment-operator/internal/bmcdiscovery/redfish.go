@@ -23,11 +23,15 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/stmcginnis/gofish"
 
 	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 )
+
+// redfishRequestTimeout bounds each Redfish HTTP request during discovery.
+const redfishRequestTimeout = 30 * time.Second
 
 // bmcRedfishTargetID is the approved tls-policy.yaml exception target
 // for the Redfish BMC path: fielded BMC firmware includes TLS 1.2-only
@@ -68,10 +72,13 @@ func (d *GofishDiscoverer) DiscoverSystemPath(
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = redfishTLSConfig
 	config := gofish.ClientConfig{
-		Endpoint:   "https://" + formatHost(bmcIP),
-		Username:   username,
-		Password:   password,
-		HTTPClient: &http.Client{Transport: transport},
+		Endpoint: "https://" + formatHost(bmcIP),
+		Username: username,
+		Password: password,
+		// An explicit request timeout keeps a hung BMC from stalling
+		// discovery indefinitely; gofish's own defaults do not apply to
+		// a caller-provided client.
+		HTTPClient: &http.Client{Transport: transport, Timeout: redfishRequestTimeout},
 	}
 
 	client, err := gofish.ConnectContext(ctx, config)

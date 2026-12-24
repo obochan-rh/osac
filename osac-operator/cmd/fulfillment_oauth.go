@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -54,18 +53,13 @@ func newFulfillmentTokenSource(cfg fulfillmentOAuthConfig) (oauth2.TokenSource, 
 	}
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = tlsconfig.NewClientTLSConfig()
 	if cfg.CAFile != "" {
 		pool, err := loadFulfillmentCAPool(cfg.CAFile)
 		if err != nil {
 			return nil, fmt.Errorf("invalid fulfillment OAuth CA bundle: %w", err)
 		}
-		if transport.TLSClientConfig != nil {
-			transport.TLSClientConfig = transport.TLSClientConfig.Clone()
-		} else {
-			transport.TLSClientConfig = &tls.Config{}
-		}
 		transport.TLSClientConfig.RootCAs = pool
-		transport.TLSClientConfig.MinVersion = tlsconfig.MinTLSVersion
 	}
 	client := &http.Client{
 		Transport: transport,
