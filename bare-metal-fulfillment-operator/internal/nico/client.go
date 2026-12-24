@@ -234,6 +234,7 @@ func New(cfg Config) (*Client, error) {
 	}
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = tlsconfig.NewClientTLSConfig()
 	if cfg.CAFile != "" {
 		pemData, err := os.ReadFile(cfg.CAFile)
 		if err != nil {
@@ -246,7 +247,6 @@ func New(cfg Config) (*Client, error) {
 		if !pool.AppendCertsFromPEM(pemData) {
 			return nil, fmt.Errorf("nico ca file %q contains no valid certificates", cfg.CAFile)
 		}
-		transport.TLSClientConfig = tlsconfig.NewClientTLSConfig()
 		transport.TLSClientConfig.RootCAs = pool
 	}
 
