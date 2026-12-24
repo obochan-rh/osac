@@ -15,7 +15,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -27,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	privatev1 "github.com/osac-project/osac/proto/gen/osac/private/v1"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
@@ -102,7 +102,8 @@ func checkInstallationProvisioning(ctx context.Context, configured bool) error {
 		}
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	transport.TLSClientConfig = tlsconfig.NewClientTLSConfig()
+	transport.TLSClientConfig.RootCAs = pool
 	httpClient := &http.Client{
 		Transport: transport, Timeout: 10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -117,7 +118,8 @@ func checkInstallationProvisioning(ctx context.Context, configured bool) error {
 		TokenURL: tokenURL, AuthStyle: oauth2.AuthStyleInHeader,
 	}
 	source := config.TokenSource(tokenContext)
-	tlsConfig := &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	tlsConfig := tlsconfig.NewClientTLSConfig()
+	tlsConfig.RootCAs = pool
 	conn, err := grpc.NewClient(endpoint.Host,
 		grpc.WithTransportCredentials(credentials.NewTLSWithALPNDisabled(tlsConfig)),
 		grpc.WithPerRPCCredentials(oauth.TokenSource{TokenSource: source}),

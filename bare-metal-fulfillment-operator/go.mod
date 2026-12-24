@@ -16,6 +16,7 @@ require (
 	github.com/onsi/gomega v1.44.0
 	github.com/osac-project/osac/osac-operator v0.0.14
 	github.com/osac-project/osac/osac-operator/api v0.0.7
+	github.com/osac-project/osac/pkg v0.0.0
 	github.com/osac-project/osac/proto v0.0.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stmcginnis/gofish v0.27.0
@@ -163,6 +164,7 @@ require (
 )
 
 replace (
+	github.com/osac-project/osac/pkg => ../pkg
 	github.com/osac-project/osac/osac-operator => ../osac-operator
 	github.com/osac-project/osac/osac-operator/api => ../osac-operator/api
 	github.com/osac-project/osac/proto => ../proto

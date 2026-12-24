@@ -34,11 +34,23 @@ import (
 	"sync"
 	"time"
 
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"github.com/prometheus/client_golang/prometheus"
 	"sigs.k8s.io/controller-runtime/pkg/certwatcher"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
 )
+
+// bmcTargetID is the approved tls-policy.yaml exception target for the
+// BMC client: fielded BMC firmware includes TLS 1.2-only implementations
+// (OSAC-8702, owner: bare-metal team).
+const bmcTargetID = "bmc-client"
+
+func init() {
+	tlsconfig.RegisterException(bmcTargetID, tls.VersionTLS12,
+		"fielded BMC firmware includes TLS 1.2-only implementations",
+		"bare-metal team")
+}
 
 const (
 	jsonPath    = "/json"
@@ -185,10 +197,8 @@ func NewClientForTest(httpClient *http.Client, baseURL string) *Client {
 }
 
 func newHTTPClient(cfg *Config) (*http.Client, *certwatcher.CertWatcher, error) {
-	tlsConfig := &tls.Config{
-		InsecureSkipVerify: cfg.InsecureSkipVerify, //nolint:gosec
-		MinVersion:         tls.VersionTLS12,
-	}
+	tlsConfig := tlsconfig.NewExceptionTLSConfig(bmcTargetID)
+	tlsConfig.InsecureSkipVerify = cfg.InsecureSkipVerify //nolint:gosec
 
 	if cfg.CAFile != "" {
 		caCert, err := os.ReadFile(cfg.CAFile)
