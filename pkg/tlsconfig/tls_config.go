@@ -56,6 +56,22 @@ func NewServerTLSConfig(cert tls.Certificate, nextProtos []string) *tls.Config {
 	}
 }
 
+// NewServerTLSConfigFromLoader returns a tls.Config for a listener whose
+// certificate is resolved lazily by getCertificate (e.g. loaded from disk
+// per connection). The static certificate list stays unset so Go always
+// consults the loader — with an entry in Certificates, connections that
+// carry no server name would serve that entry and never call the loader.
+func NewServerTLSConfigFromLoader(
+	getCertificate func(*tls.ClientHelloInfo) (*tls.Certificate, error),
+	nextProtos []string,
+) *tls.Config {
+	return &tls.Config{
+		GetCertificate: getCertificate,
+		NextProtos:     nextProtos,
+		MinVersion:     MinTLSVersion,
+	}
+}
+
 // NewClientTLSConfig returns a tls.Config for outbound TLS connections.
 func NewClientTLSConfig() *tls.Config {
 	return &tls.Config{

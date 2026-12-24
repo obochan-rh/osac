@@ -235,8 +235,13 @@ func writeProbeOK(w http.ResponseWriter) {
 
 // consoleProxyTLSConfig returns the TLS configuration for the console
 // proxy API server: the OSAC floor with client certificates requested.
+// No static or lazily loaded certificate is set here — the server runs
+// via ServeTLS with a cert/key pair, which Go loads into this config at
+// serve time, and a pre-set empty certificate entry would shadow it for
+// connections that carry no server name.
 func consoleProxyTLSConfig() *tls.Config {
-	config := tlsconfig.NewServerTLSConfig(tls.Certificate{}, nil)
-	config.ClientAuth = tls.RequestClientCert
-	return config
+	return &tls.Config{
+		MinVersion: tlsconfig.MinTLSVersion,
+		ClientAuth: tls.RequestClientCert,
+	}
 }

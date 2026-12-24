@@ -96,13 +96,12 @@ func run(tenantNamespace, tlsCertFile, tlsKeyFile string) error {
 }
 
 func webhookTLSConfig(tlsCertFile, tlsKeyFile string) *tls.Config {
-	config := tlsconfig.NewServerTLSConfig(tls.Certificate{}, nil)
-	config.GetCertificate = func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	config := tlsconfig.NewServerTLSConfigFromLoader(func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 		certificate, err := tls.LoadX509KeyPair(tlsCertFile, tlsKeyFile)
 		if err != nil {
 			return nil, fmt.Errorf("load webhook TLS key pair: %w", err)
 		}
 		return &certificate, nil
-	}
+	}, nil)
 	return config
 }

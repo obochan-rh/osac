@@ -22,6 +22,7 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,10 +54,12 @@ func selfSignedCert(t *testing.T) tls.Certificate {
 }
 
 // startTLSServer starts a TLS listener on a loopback port with the given
-// server config and returns its address. It is the adversarial-peer
-// harness: a server offering only below-floor versions lets tests assert
-// that floor-enforcing clients refuse the handshake.
-func startTLSServer(t *testing.T, cfg *tls.Config) string {
+// server config and returns its address and a cert pool that trusts the
+// server's certificate. It is the adversarial-peer harness: a server
+// offering only below-floor versions lets tests assert that floor-enforcing
+// clients refuse the handshake — and, because the pool is trusted, that
+// the refusal is about the protocol version and not an unknown authority.
+func startTLSServer(t *testing.T, cfg *tls.Config) (string, *x509.CertPool) {
 	t.Helper()
 	cert := selfSignedCert(t)
 	cfg.Certificates = []tls.Certificate{cert}
@@ -79,7 +82,38 @@ func startTLSServer(t *testing.T, cfg *tls.Config) string {
 			}()
 		}
 	}()
-	return listener.Addr().String()
+	pool := x509.NewCertPool()
+	leaf, err := x509.ParseCertificate(cert.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.AddCert(leaf)
+	return listener.Addr().String(), pool
+}
+
+// trustedClientConfig wraps cfg with trust for the harness's self-signed
+// certificate so handshake failures can only be about the protocol.
+func trustedClientConfig(t *testing.T, cfg *tls.Config, pool *x509.CertPool) *tls.Config {
+	t.Helper()
+	cfg.RootCAs = pool
+	cfg.ServerName = "localhost"
+	return cfg
+}
+
+// isTLSVersionRejection reports whether a handshake error is about the
+// protocol version or cipher negotiation rather than trust or anything
+// else. crypto/tls returns these as untyped handshake errors, so the
+// check matches their stable prefixes.
+func isTLSVersionRejection(t *testing.T, err error) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("handshake unexpectedly succeeded")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "protocol version") &&
+		!strings.Contains(msg, "no cipher suite") {
+		t.Fatalf("handshake failed for a non-version reason: %v", err)
+	}
 }
 
 func TestServerConfigEnforcesFloor(t *testing.T) {
@@ -98,12 +132,12 @@ func TestClientConfigEnforcesFloor(t *testing.T) {
 
 func TestExceptionConfigUsesApprovedMinimum(t *testing.T) {
 	tlsconfig.RegisterException(
-		"bmc-client",
+		"bmc-redfish",
 		tls.VersionTLS12,
 		"fielded BMC firmware includes TLS 1.2-only implementations",
 		"bare-metal team",
 	)
-	cfg := tlsconfig.NewExceptionTLSConfig("bmc-client")
+	cfg := tlsconfig.NewExceptionTLSConfig("bmc-redfish")
 	if cfg.MinVersion != tls.VersionTLS12 {
 		t.Errorf("exception MinVersion = %v, want TLS 1.2", cfg.MinVersion)
 	}
@@ -126,31 +160,52 @@ func TestExceptionConfigPanicsWithoutApprovedEntry(t *testing.T) {
 // component test suites reuse (testplan TC-FR4-03): a client built with
 // the shared package must refuse a server offering only TLS 1.2.
 func TestClientRefusesTLS12OnlyPeer(t *testing.T) {
-	addr := startTLSServer(t, &tls.Config{
+	addr, pool := startTLSServer(t, &tls.Config{
 		MinVersion: tls.VersionTLS12,
 		MaxVersion: tls.VersionTLS12,
 	})
-	conn, err := tls.Dial("tcp", addr, tlsconfig.NewClientTLSConfig())
+	_, err := tls.Dial("tcp", addr, trustedClientConfig(t, tlsconfig.NewClientTLSConfig(), pool))
 	if err == nil {
-		conn.Close()
-		t.Error("floor-enforcing client connected to a TLS 1.2-only peer")
+		t.Fatal("floor-enforcing client connected to a TLS 1.2-only peer")
 	}
+	isTLSVersionRejection(t, err)
+}
+
+// TestClientSucceedsTLS13WithTrust proves the refusal above is about the
+// version: the same client completes a TLS 1.3 handshake against a
+// trusted peer at the floor.
+func TestClientSucceedsTLS13WithTrust(t *testing.T) {
+	addr, pool := startTLSServer(t, tlsconfig.NewServerTLSConfig(tls.Certificate{}, nil))
+	conn, err := tls.Dial("tcp", addr, trustedClientConfig(t, tlsconfig.NewClientTLSConfig(), pool))
+	if err != nil {
+		t.Fatalf("floor client failed a TLS 1.3 handshake with a trusted peer: %v", err)
+	}
+	if conn.ConnectionState().Version != tls.VersionTLS13 {
+		t.Errorf("negotiated version = %v, want TLS 1.3", conn.ConnectionState().Version)
+	}
+	conn.Close()
 }
 
 // TestExceptionClientConnectsToTLS12OnlyPeer shows the exception path
 // works only through the registered entry, not by default.
 func TestExceptionClientConnectsToTLS12OnlyPeer(t *testing.T) {
 	tlsconfig.RegisterException(
-		"bmc-client",
+		"bmc-redfish",
 		tls.VersionTLS12,
 		"fielded BMC firmware includes TLS 1.2-only implementations",
 		"bare-metal team",
 	)
-	addr := startTLSServer(t, &tls.Config{
+	addr, _ := startTLSServer(t, &tls.Config{
 		MinVersion: tls.VersionTLS12,
 		MaxVersion: tls.VersionTLS12,
 	})
-	exceptionConfig := tlsconfig.NewExceptionTLSConfig("bmc-client")
+	tlsconfig.RegisterException(
+		"bmc-redfish",
+		tls.VersionTLS12,
+		"fielded BMC firmware includes TLS 1.2-only implementations",
+		"bare-metal team",
+	)
+	exceptionConfig := tlsconfig.NewExceptionTLSConfig("bmc-redfish")
 	exceptionConfig.InsecureSkipVerify = true //nolint:gosec // self-signed test peer
 	conn, err := tls.Dial("tcp", addr, exceptionConfig)
 	if err != nil {
@@ -162,14 +217,13 @@ func TestExceptionClientConnectsToTLS12OnlyPeer(t *testing.T) {
 // TestServerRefusesTLS12Handshake asserts the shared server config
 // rejects a below-floor handshake attempt.
 func TestServerRefusesTLS12Handshake(t *testing.T) {
-	addr := startTLSServer(t, tlsconfig.NewServerTLSConfig(tls.Certificate{}, nil))
-	conn, err := tls.Dial("tcp", addr, &tls.Config{
+	addr, pool := startTLSServer(t, tlsconfig.NewServerTLSConfig(tls.Certificate{}, nil))
+	_, err := tls.Dial("tcp", addr, trustedClientConfig(t, &tls.Config{
 		MinVersion: tls.VersionTLS12,
 		MaxVersion: tls.VersionTLS12,
-		ServerName: "localhost",
-	})
+	}, pool))
 	if err == nil {
-		conn.Close()
-		t.Error("floor-enforcing server accepted a TLS 1.2 handshake")
+		t.Fatal("floor-enforcing server accepted a TLS 1.2 handshake")
 	}
+	isTLSVersionRejection(t, err)
 }
