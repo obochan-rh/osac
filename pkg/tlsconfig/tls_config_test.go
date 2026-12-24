@@ -200,12 +200,12 @@ func TestExceptionClientConnectsToTLS12OnlyPeer(t *testing.T) {
 		MaxVersion: tls.VersionTLS12,
 	})
 	tlsconfig.RegisterException(
-		"bmc-redfish",
+		"test-exception-target",
 		tls.VersionTLS12,
-		"fielded BMC firmware includes TLS 1.2-only implementations",
-		"bare-metal team",
+		"test-local exception; production registrations live in their owning components",
+		"test",
 	)
-	exceptionConfig := tlsconfig.NewExceptionTLSConfig("bmc-redfish")
+	exceptionConfig := tlsconfig.NewExceptionTLSConfig("test-exception-target")
 	exceptionConfig.InsecureSkipVerify = true //nolint:gosec // self-signed test peer
 	conn, err := tls.Dial("tcp", addr, exceptionConfig)
 	if err != nil {

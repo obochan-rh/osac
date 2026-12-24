@@ -20,10 +20,11 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
-	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"net/url"
 	"os"
 	"strings"
+
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 )
 
 const netBoxAuthorizationScheme = "Bearer "
