@@ -31,6 +31,7 @@ import (
 	"strings"
 	"time"
 
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	privatev1 "github.com/osac-project/osac/proto/gen/osac/private/v1"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
@@ -146,7 +147,7 @@ func readCredentialFile(path, name string) (string, error) {
 }
 
 func newTLSConfig(caFile string) (*tls.Config, error) {
-	config := &tls.Config{MinVersion: tls.VersionTLS12}
+	config := tlsconfig.NewClientTLSConfig()
 	if caFile == "" {
 		return config, nil
 	}

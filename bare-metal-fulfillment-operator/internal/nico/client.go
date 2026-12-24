@@ -24,7 +24,6 @@ package nico
 
 import (
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -40,6 +39,7 @@ import (
 
 	sdk "github.com/NVIDIA/infra-controller/rest-api/sdk/standard"
 	"github.com/NVIDIA/infra-controller/rest-api/sdk/standard/helpers"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 )
@@ -246,7 +246,8 @@ func New(cfg Config) (*Client, error) {
 		if !pool.AppendCertsFromPEM(pemData) {
 			return nil, fmt.Errorf("nico ca file %q contains no valid certificates", cfg.CAFile)
 		}
-		transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+		transport.TLSClientConfig = tlsconfig.NewClientTLSConfig()
+		transport.TLSClientConfig.RootCAs = pool
 	}
 
 	httpClient := &http.Client{Timeout: defaultHTTPTimeout, Transport: transport}
