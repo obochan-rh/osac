@@ -15,7 +15,6 @@ package mcpserver
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,6 +42,7 @@ import (
 	shtdwn "github.com/osac-project/osac/fulfillment-service/internal/shutdown"
 	"github.com/osac-project/osac/fulfillment-service/internal/trust"
 	"github.com/osac-project/osac/fulfillment-service/internal/version"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	publicv1 "github.com/osac-project/osac/proto/gen/osac/public/v1"
 )
 
@@ -256,7 +256,8 @@ func (c *runnerContext) run(cmd *cobra.Command, argv []string) error {
 		return errors.New("failed to read OAuth token exchange client secret")
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = &tls.Config{RootCAs: caPool.Pool(), MinVersion: tls.VersionTLS12}
+	transport.TLSClientConfig = tlsconfig.NewClientTLSConfig()
+	transport.TLSClientConfig.RootCAs = caPool.Pool()
 	exchanger, err := newOAuthTokenExchanger(
 		c.args.oauthTokenEndpoint, c.args.oauthExchangeClientID, strings.TrimSpace(string(secret)),
 		&http.Client{Transport: transport, Timeout: 10 * time.Second}, apiValidator,

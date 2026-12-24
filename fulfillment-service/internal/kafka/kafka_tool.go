@@ -14,7 +14,6 @@ language governing permissions and limitations under the License.
 package kafka
 
 import (
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -26,6 +25,7 @@ import (
 	"github.com/IBM/sarama"
 	"github.com/magiconair/properties"
 	"github.com/osac-project/osac/fulfillment-service/internal/trust"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"github.com/spf13/pflag"
 )
 
@@ -284,10 +284,8 @@ func (b *ToolBuilder) buildConfig(properties map[string]string) (*sarama.Config,
 
 func (b *ToolBuilder) configureTLS(sc *sarama.Config) {
 	sc.Net.TLS.Enable = true
-	sc.Net.TLS.Config = &tls.Config{
-		MinVersion: tls.VersionTLS12,
-		RootCAs:    b.caPool.Pool(),
-	}
+	sc.Net.TLS.Config = tlsconfig.NewClientTLSConfig()
+	sc.Net.TLS.Config.RootCAs = b.caPool.Pool()
 }
 
 func (b *ToolBuilder) configureSASL(sc *sarama.Config, user, password string) error {
