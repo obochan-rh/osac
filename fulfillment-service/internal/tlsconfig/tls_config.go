@@ -7,30 +7,32 @@ License. You may obtain a copy of the License at
   http://www.apache.org/licenses/LICENSE-2.0
 
 Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
-"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
-language governing permissions and limitations under the License.
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+specific language governing permissions and limitations under the License.
 */
 
-// Package tlsconfig provides shared TLS settings for OSAC network clients and servers.
+// Package tlsconfig is a deprecated alias for the shared OSAC TLS floor
+// package (OSAC-8702). New code must import
+// github.com/osac-project/osac/pkg/tlsconfig directly; existing imports
+// keep working through this alias and migrate opportunistically.
 package tlsconfig
 
-import "crypto/tls"
+import (
+	"crypto/tls"
 
-// MinTLSVersion is the minimum TLS version accepted by OSAC network clients and servers.
-const MinTLSVersion = tls.VersionTLS13
+	sharedtlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
+)
+
+// MinTLSVersion is the minimum TLS version accepted by OSAC network clients
+// and servers.
+const MinTLSVersion = sharedtlsconfig.MinTLSVersion
 
 // NewServerTLSConfig returns a tls.Config for terminating TLS on a listener.
 func NewServerTLSConfig(cert tls.Certificate, nextProtos []string) *tls.Config {
-	return &tls.Config{
-		Certificates: []tls.Certificate{cert},
-		NextProtos:   nextProtos,
-		MinVersion:   MinTLSVersion,
-	}
+	return sharedtlsconfig.NewServerTLSConfig(cert, nextProtos)
 }
 
 // NewClientTLSConfig returns a tls.Config for outbound TLS connections.
 func NewClientTLSConfig() *tls.Config {
-	return &tls.Config{
-		MinVersion: MinTLSVersion,
-	}
+	return sharedtlsconfig.NewClientTLSConfig()
 }
