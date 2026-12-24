@@ -20,6 +20,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"net/url"
 	"os"
 	"strings"
@@ -107,8 +108,7 @@ func newTLSConfig(caFile string) (*tls.Config, error) {
 		}
 	}
 
-	return &tls.Config{
-		MinVersion: tls.VersionTLS12,
-		RootCAs:    roots,
-	}, nil
+	netboxTLSConfig := tlsconfig.NewClientTLSConfig()
+	netboxTLSConfig.RootCAs = roots
+	return netboxTLSConfig, nil
 }

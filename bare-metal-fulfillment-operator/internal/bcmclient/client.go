@@ -41,17 +41,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
-// bmcTargetID is the approved tls-policy.yaml exception target for the
-// BMC client: fielded BMC firmware includes TLS 1.2-only implementations
-// (OSAC-8702, owner: bare-metal team).
-const bmcTargetID = "bmc-client"
-
-func init() {
-	tlsconfig.RegisterException(bmcTargetID, tls.VersionTLS12,
-		"fielded BMC firmware includes TLS 1.2-only implementations",
-		"bare-metal team")
-}
-
 const (
 	jsonPath    = "/json"
 	versionPath = "/rest/v1/version"
@@ -197,7 +186,7 @@ func NewClientForTest(httpClient *http.Client, baseURL string) *Client {
 }
 
 func newHTTPClient(cfg *Config) (*http.Client, *certwatcher.CertWatcher, error) {
-	tlsConfig := tlsconfig.NewExceptionTLSConfig(bmcTargetID)
+	tlsConfig := tlsconfig.NewClientTLSConfig()
 	tlsConfig.InsecureSkipVerify = cfg.InsecureSkipVerify //nolint:gosec
 
 	if cfg.CAFile != "" {

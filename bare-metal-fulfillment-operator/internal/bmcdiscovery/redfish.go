@@ -18,12 +18,27 @@ package bmcdiscovery
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/stmcginnis/gofish"
+
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 )
+
+// bmcRedfishTargetID is the approved tls-policy.yaml exception target
+// for the Redfish BMC path: fielded BMC firmware includes TLS 1.2-only
+// implementations (OSAC-8702, owner: bare-metal team).
+const bmcRedfishTargetID = "bmc-redfish"
+
+func init() {
+	tlsconfig.RegisterException(bmcRedfishTargetID, tls.VersionTLS12,
+		"fielded BMC firmware includes TLS 1.2-only implementations",
+		"bare-metal team")
+}
 
 // Discoverer discovers Redfish system paths by querying a BMC's
 // Redfish API and matching ethernet interface MAC addresses to the
@@ -48,16 +63,20 @@ func (d *GofishDiscoverer) DiscoverSystemPath(
 	ctx context.Context,
 	bmcIP, bootMAC, username, password string,
 ) (string, error) {
+	redfishTLSConfig := tlsconfig.NewExceptionTLSConfig(bmcRedfishTargetID)
+	redfishTLSConfig.InsecureSkipVerify = d.InsecureSkipVerify //nolint:gosec // user-controlled flag
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = redfishTLSConfig
 	config := gofish.ClientConfig{
-		Endpoint: "https://" + formatHost(bmcIP),
-		Username: username,
-		Password: password,
-		Insecure: d.InsecureSkipVerify,
+		Endpoint:   "https://" + formatHost(bmcIP),
+		Username:   username,
+		Password:   password,
+		HTTPClient: &http.Client{Transport: transport},
 	}
 
 	client, err := gofish.ConnectContext(ctx, config)
 	if err != nil {
-		return "", fmt.Errorf("failed to connect to Redfish at %s: %w", bmcIP, err)
+		return "", fmt.Errorf("failed to connect to Redfish at %s: %w%s", bmcIP, err, firmwareUpgradeGuidance(err))
 	}
 	defer client.Logout()
 
@@ -88,4 +107,27 @@ func (d *GofishDiscoverer) DiscoverSystemPath(
 	}
 
 	return "", fmt.Errorf("%w: boot MAC %s not found on BMC %s", ErrNoMACMatch, bootMAC, bmcIP)
+}
+
+// firmwareUpgradeGuidance returns the actionable note required by the PRD
+// (OSAC-8702 FR-6) when a BMC connection failure indicates the BMC cannot
+// negotiate the approved minimum TLS version: a TLS-version rejection is a
+// firmware limitation, and the fix is upgrading the BMC firmware, not a
+// client-side setting.
+func firmwareUpgradeGuidance(err error) string {
+	if !isTLSVersionError(err) {
+		return ""
+	}
+	return "; the BMC does not support TLS 1.2, the approved minimum for " +
+		"the Redfish path: upgrade the BMC firmware to a version that " +
+		"supports TLS 1.2 or newer"
+}
+
+// isTLSVersionError reports whether err is a TLS handshake rejection about
+// protocol versions or cipher-suite negotiation. crypto/tls returns these
+// as untyped handshake errors, so the check matches their stable prefixes.
+func isTLSVersionError(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "protocol version") ||
+		strings.Contains(msg, "no cipher suite")
 }
