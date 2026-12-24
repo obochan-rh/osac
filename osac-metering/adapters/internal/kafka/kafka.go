@@ -10,13 +10,13 @@ in compliance with the License. You may obtain a copy of the License at
 package kafka
 
 import (
-	"crypto/tls"
 	"crypto/x509"
 	"fmt"
 	"os"
 	"strings"
 
 	"github.com/IBM/sarama"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"github.com/xdg-go/scram"
 )
 
@@ -54,7 +54,7 @@ func NewConsumerConfig(cfg KafkaConfig) (*sarama.Config, error) {
 
 func configureTLS(sc *sarama.Config, caCertPath string) error {
 	sc.Net.TLS.Enable = true
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	tlsCfg := tlsconfig.NewClientTLSConfig()
 	if caCertPath != "" {
 		caCert, err := os.ReadFile(caCertPath)
 		if err != nil {

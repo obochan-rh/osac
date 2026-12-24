@@ -11,6 +11,7 @@ require (
 	github.com/onsi/ginkgo/v2 v2.33.1
 	github.com/onsi/gomega v1.42.1
 	github.com/osac-project/osac-metering/schema v0.0.0-00010101000000-000000000000
+	github.com/osac-project/osac/pkg v0.0.0-00010101000000-000000000000
 	github.com/osac-project/osac/proto v0.0.0-00010101000000-000000000000
 	github.com/prometheus/client_golang v1.24.1
 	github.com/prometheus/client_model v0.6.3
@@ -107,4 +108,5 @@ require (
 
 replace github.com/osac-project/osac-metering/schema => ../schema
 
+replace github.com/osac-project/osac/pkg => ../../pkg
 replace github.com/osac-project/osac/proto => ../../proto

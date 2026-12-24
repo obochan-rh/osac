@@ -48,6 +48,7 @@ import (
 	"github.com/osac-project/osac/osac-notifications/internal/kafka"
 	"github.com/osac-project/osac/osac-notifications/internal/match"
 	"github.com/osac-project/osac/osac-notifications/internal/webhook"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	privatev1 "github.com/osac-project/osac/proto/gen/osac/private/v1"
 )
 
@@ -233,7 +234,7 @@ func dialFulfillment(ctx context.Context, addr string, plaintext bool, tokenSour
 		)
 	} else {
 		opts = append(opts,
-			grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})),
+			grpc.WithTransportCredentials(credentials.NewTLS(tlsconfig.NewClientTLSConfig())),
 			grpc.WithPerRPCCredentials(tokenCreds),
 		)
 	}
@@ -301,7 +302,7 @@ func newClientCredentialsTokenSource(
 func newTokenHTTPClient(tlsConfig *tls.Config) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	if tlsConfig == nil {
-		tlsConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		tlsConfig = tlsconfig.NewClientTLSConfig()
 	}
 	transport.TLSClientConfig = tlsConfig.Clone()
 	return &http.Client{
