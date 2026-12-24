@@ -3,6 +3,7 @@ module github.com/osac-project/osac/osac-csi-driver
 go 1.27.4
 
 require (
+	github.com/osac-project/osac/pkg v0.0.0
 	github.com/container-storage-interface/spec v1.13.0
 	github.com/kubernetes-csi/csi-test/v5 v5.6.0
 	github.com/onsi/ginkgo/v2 v2.33.1
@@ -40,3 +41,4 @@ require (
 )
 
 replace github.com/osac-project/osac/proto => ../proto
+replace github.com/osac-project/osac/pkg => ../pkg

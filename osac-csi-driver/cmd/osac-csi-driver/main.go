@@ -23,6 +23,7 @@ import (
 
 	"github.com/osac-project/osac/osac-csi-driver/pkg/driver"
 	"github.com/osac-project/osac/osac-csi-driver/pkg/fulfillment"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 )
 
 var (
@@ -282,7 +283,7 @@ func newClientCredentialsTokenSource(
 func newTokenHTTPClient(tlsConfig *tls.Config) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	if tlsConfig == nil {
-		tlsConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		tlsConfig = tlsconfig.NewClientTLSConfig()
 	}
 	transport.TLSClientConfig = tlsConfig.Clone()
 	return &http.Client{
@@ -315,10 +316,9 @@ func fulfillmentTLSConfig(caFile string, insecureSkipVerify bool) (*tls.Config, 
 		return nil, fmt.Errorf("validating fulfillment CA file %s: %w", caFile, err)
 	}
 
-	return &tls.Config{
-		MinVersion: tls.VersionTLS12,
-		RootCAs:    rootCAs,
-	}, nil
+	clientConfig := tlsconfig.NewClientTLSConfig()
+	clientConfig.RootCAs = rootCAs
+	return clientConfig, nil
 }
 
 func fulfillmentCACertPool(pemData []byte) (*x509.CertPool, error) {
@@ -354,10 +354,9 @@ func fulfillmentCACertPool(pemData []byte) (*x509.CertPool, error) {
 }
 
 func newTLSConfig(insecureSkipVerify bool) *tls.Config {
-	return &tls.Config{
-		MinVersion:         tls.VersionTLS12,
-		InsecureSkipVerify: insecureSkipVerify, //nolint:gosec // user-controlled flag
-	}
+	config := tlsconfig.NewClientTLSConfig()
+	config.InsecureSkipVerify = insecureSkipVerify //nolint:gosec // user-controlled flag
+	return config
 }
 
 // buildTokenURL constructs the Keycloak token endpoint URL from the issuer URL.
