@@ -9,6 +9,7 @@ WORKDIR /opt/app-root/src
 # repo (see root .gitignore); `go mod download` below regenerates it inside
 # the build using the go.sum files already copied in per module.
 COPY --chown=1001:1001 go.work ./
+COPY --chown=1001:1001 pkg/go.mod pkg/
 # proto/ is referenced by go.work; go commands in the workspace need its go.mod
 # present even though this component does not import the generated types.
 COPY --chown=1001:1001 proto/go.mod proto/go.sum proto/
@@ -30,6 +31,7 @@ COPY --chown=1001:1001 osac-notifications/go.mod osac-notifications/go.sum osac-
 RUN --mount=type=cache,id=osac-go-pkg,target=/opt/app-root/src/go/pkg,uid=1001,gid=0 \
     cd bare-metal-fulfillment-operator && { [ -f /cachi2/cachi2.env ] && . /cachi2/cachi2.env; GODEBUG=http2client=0 go mod download; }
 
+COPY --chown=1001:1001 pkg/ pkg/
 COPY --chown=1001:1001 proto/ proto/
 COPY --chown=1001:1001 bare-metal-fulfillment-operator/ bare-metal-fulfillment-operator/
 COPY --chown=1001:1001 osac-operator/ osac-operator/
