@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
@@ -14,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"golang.org/x/oauth2"
@@ -101,9 +101,9 @@ func (v *verifiedFulfillmentConn) reload(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	creds := experimentalcredentials.NewTLSWithALPNDisabled(&tls.Config{
-		RootCAs: pool, MinVersion: tls.VersionTLS12,
-	})
+	clientTLSConfig := tlsconfig.NewClientTLSConfig()
+	clientTLSConfig.RootCAs = pool
+	creds := experimentalcredentials.NewTLSWithALPNDisabled(clientTLSConfig)
 	opts := []grpc.DialOption{grpc.WithTransportCredentials(creds)}
 	if v.tokenSource != nil {
 		opts = append(opts, grpc.WithPerRPCCredentials(oauth.TokenSource{

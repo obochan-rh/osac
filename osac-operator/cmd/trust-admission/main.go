@@ -31,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	"github.com/osac-project/osac/osac-operator/internal/trustadmission"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 )
 
 func main() {
@@ -95,14 +96,13 @@ func run(tenantNamespace, tlsCertFile, tlsKeyFile string) error {
 }
 
 func webhookTLSConfig(tlsCertFile, tlsKeyFile string) *tls.Config {
-	return &tls.Config{
-		MinVersion: tls.VersionTLS12,
-		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
-			certificate, err := tls.LoadX509KeyPair(tlsCertFile, tlsKeyFile)
-			if err != nil {
-				return nil, fmt.Errorf("load webhook TLS key pair: %w", err)
-			}
-			return &certificate, nil
-		},
+	config := tlsconfig.NewServerTLSConfig(tls.Certificate{}, nil)
+	config.GetCertificate = func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+		certificate, err := tls.LoadX509KeyPair(tlsCertFile, tlsKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("load webhook TLS key pair: %w", err)
+		}
+		return &certificate, nil
 	}
+	return config
 }

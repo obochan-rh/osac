@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 )
@@ -64,7 +65,7 @@ func newFulfillmentTokenSource(cfg fulfillmentOAuthConfig) (oauth2.TokenSource, 
 			transport.TLSClientConfig = &tls.Config{}
 		}
 		transport.TLSClientConfig.RootCAs = pool
-		transport.TLSClientConfig.MinVersion = tls.VersionTLS12
+		transport.TLSClientConfig.MinVersion = tlsconfig.MinTLSVersion
 	}
 	client := &http.Client{
 		Transport: transport,
