@@ -10,6 +10,7 @@ ARG DEBUG=false
 # the build using the go.sum files already copied in per module.
 WORKDIR /opt/app-root/src
 COPY --chown=1001:1001 go.work ./
+COPY --chown=1001:1001 pkg/go.mod pkg/
 COPY --chown=1001:1001 proto/go.mod proto/go.sum proto/
 COPY --chown=1001:1001 fulfillment-service/go.mod fulfillment-service/go.sum fulfillment-service/
 COPY --chown=1001:1001 bare-metal-fulfillment-operator/go.mod bare-metal-fulfillment-operator/go.sum bare-metal-fulfillment-operator/
@@ -47,6 +48,7 @@ RUN --mount=type=cache,id=osac-go-pkg,target=/opt/app-root/src/go/pkg,uid=1001,g
 ARG VERSION=""
 
 # Copy source for fulfillment-service and its workspace dependencies.
+COPY --chown=1001:1001 pkg/ pkg/
 COPY --chown=1001:1001 proto/ proto/
 COPY --chown=1001:1001 fulfillment-service/ fulfillment-service/
 COPY --chown=1001:1001 bare-metal-fulfillment-operator/ bare-metal-fulfillment-operator/
