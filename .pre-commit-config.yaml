@@ -115,6 +115,12 @@ repos:
     files: ^(docs/security/tls-policy\.yaml|docs/security/tls-compliance\.md)$
     pass_filenames: false
     entry: python3 tools/render_tls_compliance.py check
+  - id: osac-tls-scan-evaluate
+    name: TLS scan evaluation tests
+    language: system
+    files: ^tools/tls-scan/(evaluate|probe|targets|test_evaluate)\.py$
+    pass_filenames: false
+    entry: uv run --script tools/tls-scan/test_evaluate.py
   - id: osac-tls-floor
     name: OSAC TLS floor (no explicit below-floor MinVersion)
     language: system

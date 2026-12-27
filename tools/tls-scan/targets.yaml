@@ -1,0 +1,29 @@
+# TLS scan targets for the full-install CI scan (OSAC-8702, task 4.01).
+#
+# Each target is probed in-cluster by the TLS scan Job. `kind` selects the
+# probe: `tls-scan` is a plain TLS handshake probe (SSLyze or the generic
+# probe); `postgres` uses the Postgres-aware probe (Postgres negotiates TLS
+# via its startup message, so a plain TLS probe cannot see it).
+#
+# The evaluator (evaluate.py) requires every listed target to have a
+# result; a missing or unreachable target fails the run. Targets match
+# exception entries in docs/security/tls-policy.yaml by id.
+targets:
+  - id: fulfillment-grpc
+    kind: tls-scan
+    address: fulfillment-grpc-server.osac-system.svc.cluster.local:8000
+  - id: fulfillment-internal-api
+    kind: tls-scan
+    address: fulfillment-internal-api.osac-system.svc.cluster.local:8000
+  - id: keycloak
+    kind: tls-scan
+    address: keycloak.keycloak.svc.cluster.local:8001
+  - id: openbao
+    kind: tls-scan
+    address: openbao-server.osac-infra.svc.cluster.local:8200
+  - id: kafka-broker
+    kind: tls-scan
+    address: osac-kafka-kafka-bootstrap.osac-kafka.svc.cluster.local:9093
+  - id: bundled-postgres
+    kind: postgres
+    address: postgres.osac-infra.svc.cluster.local:5432
