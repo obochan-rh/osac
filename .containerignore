@@ -23,6 +23,10 @@
 # generated Go tree at proto/gen/ that all components import.
 !proto/
 
+# Shared pkg module (OSAC-8702): the tlsconfig package every Go component
+# imports; Containerfiles COPY pkg/ for dependency resolution and build.
+!pkg/
+
 # Standalone CaaS simulator: allow this module without other integration data.
 !tests/
 tests/*
