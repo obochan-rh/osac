@@ -49,6 +49,10 @@ data:
                 certificate: tls.crt
                 key: tls.key
         config:
+          # OSAC TLS floor (OSAC-8702): fresh installs serve TLS 1.3 only.
+          # Strimzi blocks ssl.* in broker config except TLS-version keys.
+          ssl.enabled.protocols: TLSv1.3
+          ssl.protocol: TLSv1.3
           offsets.topic.replication.factor: {{ .Values.kafka.replicas }}
           transaction.state.log.replication.factor: {{ .Values.kafka.replicas }}
           transaction.state.log.min.isr: {{ min .Values.kafka.replicas 2 }}

@@ -116,6 +116,8 @@ metadata:
 data:
   server.conf: |
     ssl = on
+    # OSAC TLS floor (OSAC-8702): fresh installs reject TLS 1.2.
+    ssl_min_protocol_version = 'TLSv1.3'
     {{- if .Values.certs.caBundle.configMap }}
     ssl_ca_file = '/config/ca/bundle.pem'
     {{- else }}
