@@ -451,6 +451,18 @@ func (r *BareMetalInstanceReconciler) reconcileInventory(ctx context.Context, ba
 			return ctrl.Result{}, nil
 		}
 		log.Error(err, "Failed to assign host", "InventoryHostID", bareMetalInstance.Spec.ExternalHostID)
+		// Surface the failure in the operator-facing status (the BMH does
+		// not exist yet when assignment fails, so its status cannot carry
+		// it): the Allocated condition carries the full error text, which
+		// for below-floor BMCs includes the firmware-upgrade guidance
+		// (OSAC-8702), and the feedback loop projects it to the
+		// ClusterOrder condition.
+		bareMetalInstance.SetStatusCondition(
+			v1alpha1.HostConditionAllocated,
+			metav1.ConditionFalse,
+			v1alpha1.HostConditionReasonRetrying,
+			err.Error(),
+		)
 		return ctrl.Result{}, err
 	}
 	if inventoryHost == nil {

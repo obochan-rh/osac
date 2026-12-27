@@ -1088,6 +1088,24 @@ var _ = Describe("BareMetalInstance Controller", func() {
 				Expect(condition.Reason).To(Equal(v1alpha1.HostConditionReasonInvalidSelector))
 			})
 
+			It("surfaces a retryable assign-host failure in the Allocated condition (OSAC-8702)", func() {
+				// A below-floor BMC produces a retryable discovery error whose
+				// text carries the firmware-upgrade guidance; the condition is
+				// the operator-facing surface (no BareMetalHost exists yet).
+				mockInvClient.assignHostFunc = func(context.Context, string, string, map[string]string) (*inventory.Host, error) {
+					return nil, fmt.Errorf("redfish discovery failed for 192.0.2.10: failed to connect to Redfish at 192.0.2.10: tls: server selected unsupported protocol version 12; the BMC does not support TLS 1.2, the approved minimum for the Redfish path: upgrade the BMC firmware to a version that supports TLS 1.2 or newer")
+				}
+
+				_, err := reconciler.reconcileInventory(ctx, bareMetalInstance)
+
+				Expect(err).To(HaveOccurred())
+				condition := bareMetalInstance.GetStatusCondition(v1alpha1.HostConditionAllocated)
+				Expect(condition).NotTo(BeNil())
+				Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+				Expect(condition.Reason).To(Equal(v1alpha1.HostConditionReasonRetrying))
+				Expect(condition.Message).To(ContainSubstring("upgrade the BMC firmware"))
+			})
+
 			It("records the selected interface MAC after assignment without filtering candidates", func() {
 				reconciler.NetworkingEnabled = true
 				bareMetalInstance.Spec.NetworkAttachments = []v1alpha1.BareMetalNetworkAttachment{{
