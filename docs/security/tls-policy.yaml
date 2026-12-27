@@ -1,0 +1,20 @@
+# OSAC TLS policy — the single machine-readable source of the TLS floor
+# and every approved exception (OSAC-8702).
+#
+# The floor is fixed: TLS 1.3 for every OSAC-owned endpoint and client
+# unless an entry below excepts it. Exceptions carry minimum, reason and
+# owner; each is approved on its own evidence. CI drift-checks the
+# runtime RegisterException registrations, this file, and the published
+# table in tls-compliance.md against each other; a mismatch fails the
+# gate. Editing this file without a matching runtime registration (or
+# vice versa) breaks the build.
+
+floor: TLSv1.3
+
+exceptions:
+  - target: bmc-redfish
+    minimum: TLSv1.2
+    reason: >-
+      fielded BMC firmware includes TLS 1.2-only implementations; a BMC
+      below this minimum fails provisioning with firmware-upgrade guidance
+    owner: bare-metal team

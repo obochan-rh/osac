@@ -24,6 +24,7 @@ require (
 	github.com/testcontainers/testcontainers-go/modules/podman v0.45.0
 	github.com/wiremock/go-wiremock v1.13.0
 	go.uber.org/mock v0.6.0
+	go.yaml.in/yaml/v3 v3.0.5
 	golang.org/x/oauth2 v0.37.0
 	google.golang.org/grpc v1.85.0
 	k8s.io/api v0.37.1
@@ -132,7 +133,6 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.27.1 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
-	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/exp v0.0.0-20260908205506-85c1c2202aba // indirect
 	golang.org/x/mod v0.42.0 // indirect
@@ -164,8 +164,8 @@ require (
 )
 
 replace (
-	github.com/osac-project/osac/pkg => ../pkg
 	github.com/osac-project/osac/osac-operator => ../osac-operator
 	github.com/osac-project/osac/osac-operator/api => ../osac-operator/api
+	github.com/osac-project/osac/pkg => ../pkg
 	github.com/osac-project/osac/proto => ../proto
 )

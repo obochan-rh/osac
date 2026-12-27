@@ -103,6 +103,18 @@ repos:
     language: system
     files: ^osac-metering/adapters/(.*\.go|\.golangci\.yml|Makefile|go\.(mod|sum))$
     entry: make -C osac-metering/adapters lint
+  - id: osac-tls-policy
+    name: OSAC TLS policy drift check
+    language: system
+    files: ^(docs/security/tls-policy\.yaml|docs/security/tls-compliance\.md|pkg/.*\.go|bare-metal-fulfillment-operator/.*\.go)$
+    pass_filenames: false
+    entry: python3 tools/check_tls_policy.py
+  - id: osac-tls-compliance-rendered
+    name: OSAC TLS compliance table is rendered from the policy
+    language: system
+    files: ^(docs/security/tls-policy\.yaml|docs/security/tls-compliance\.md)$
+    pass_filenames: false
+    entry: python3 tools/render_tls_compliance.py check
   - id: osac-tls-floor
     name: OSAC TLS floor (no explicit below-floor MinVersion)
     language: system

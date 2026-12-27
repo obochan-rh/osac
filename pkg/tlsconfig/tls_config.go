@@ -48,6 +48,32 @@ func RegisterException(targetID string, minimum uint16, reason, owner string) {
 	registry[targetID] = exceptionEntry{minimum: minimum, reason: reason, owner: owner}
 }
 
+// ExceptionRecord is one approved exception as check tooling sees it.
+type ExceptionRecord struct {
+	Minimum uint16
+	Reason  string
+	Owner   string
+}
+
+// Exception returns one approved exception entry. It exists so check
+// tooling and tests can introspect the registry; ok is false when the
+// target has no registered exception.
+func Exception(targetID string) (record ExceptionRecord, ok bool) {
+	entry, ok := registry[targetID]
+	return ExceptionRecord{Minimum: entry.minimum, Reason: entry.reason, Owner: entry.owner}, ok
+}
+
+// Exceptions returns a copy of every approved exception entry. It exists
+// so the CI drift check can compare the runtime registrations against
+// tls-policy.yaml without reaching into private state.
+func Exceptions() map[string]ExceptionRecord {
+	out := make(map[string]ExceptionRecord, len(registry))
+	for k, v := range registry {
+		out[k] = ExceptionRecord{Minimum: v.minimum, Reason: v.reason, Owner: v.owner}
+	}
+	return out
+}
+
 // NewServerTLSConfig returns a tls.Config for terminating TLS on a listener.
 func NewServerTLSConfig(cert tls.Certificate, nextProtos []string) *tls.Config {
 	return &tls.Config{
