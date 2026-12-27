@@ -118,7 +118,7 @@ func (s *fulfillmentTokenSource) discoverTokenSource() (oauth2.TokenSource, erro
 	}
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("fetching fulfillment issuer metadata failed")
+		return nil, fmt.Errorf("fetching fulfillment issuer metadata failed: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
