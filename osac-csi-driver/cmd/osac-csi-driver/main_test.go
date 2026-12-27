@@ -256,7 +256,7 @@ func TestFulfillmentTLSConfigFromCAFile(t *testing.T) {
 		if cfg.RootCAs == nil {
 			t.Fatal("expected the supplied CA root pool")
 		}
-		if cfg.MinVersion != tls.VersionTLS12 || cfg.InsecureSkipVerify {
+		if cfg.MinVersion != tls.VersionTLS13 || cfg.InsecureSkipVerify {
 			t.Fatalf("unexpected strict TLS config: %+v", cfg)
 		}
 	})
