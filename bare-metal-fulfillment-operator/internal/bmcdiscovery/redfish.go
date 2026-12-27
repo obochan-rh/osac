@@ -118,23 +118,24 @@ func (d *GofishDiscoverer) DiscoverSystemPath(
 
 // firmwareUpgradeGuidance returns the actionable note required by the PRD
 // (OSAC-8702 FR-6) when a BMC connection failure indicates the BMC cannot
-// negotiate the approved minimum TLS version: a TLS-version rejection is a
-// firmware limitation, and the fix is upgrading the BMC firmware, not a
-// client-side setting.
+// negotiate the approved minimum TLS version. A protocol-version
+// rejection is direct evidence the BMC lacks TLS 1.2, so the note states
+// it firmly; a cipher-suite failure alone does not establish the BMC's
+// supported version, so that note stays hedged. Both point at firmware:
+// the fix is upgrading the BMC, not a client-side setting.
 func firmwareUpgradeGuidance(err error) string {
-	if !isTLSVersionError(err) {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "protocol version"):
+		return "; the BMC does not support TLS 1.2, the approved minimum " +
+			"for the Redfish path: upgrade the BMC firmware to a version " +
+			"that supports TLS 1.2 or newer"
+	case strings.Contains(msg, "no cipher suite"):
+		return "; the TLS handshake failed without a shared cipher suite, " +
+			"which usually indicates the BMC's TLS version or cipher " +
+			"support is below the approved minimum: check and if needed " +
+			"upgrade the BMC firmware"
+	default:
 		return ""
 	}
-	return "; the BMC does not support TLS 1.2, the approved minimum for " +
-		"the Redfish path: upgrade the BMC firmware to a version that " +
-		"supports TLS 1.2 or newer"
-}
-
-// isTLSVersionError reports whether err is a TLS handshake rejection about
-// protocol versions or cipher-suite negotiation. crypto/tls returns these
-// as untyped handshake errors, so the check matches their stable prefixes.
-func isTLSVersionError(err error) bool {
-	msg := err.Error()
-	return strings.Contains(msg, "protocol version") ||
-		strings.Contains(msg, "no cipher suite")
 }
