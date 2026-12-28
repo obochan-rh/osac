@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	tlsconfig "github.com/osac-project/osac/pkg/tlsconfig"
 	"net"
 	"net/http"
 	"net/url"
@@ -197,6 +198,9 @@ func (v *URLValidator) NewHTTPClient(timeout time.Duration) *http.Client {
 			IdleConnTimeout:       90 * time.Second,
 			TLSHandshakeTimeout:   10 * time.Second,
 			ExpectContinueTimeout: 1 * time.Second,
+			// OSAC TLS floor (OSAC-8702): the webhook delivery client
+			// enforces TLS 1.3; the SSRF dial safeguards are unchanged.
+			TLSClientConfig: tlsconfig.NewClientTLSConfig(),
 			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 				return v.dialPublic(ctx, dialer, network, addr)
 			},

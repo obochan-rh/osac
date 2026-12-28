@@ -1,21 +1,101 @@
 {
   "cells": [
-    {"id": "fulfillment-grpc", "producer": "tls-scan"},
-    {"id": "fulfillment-internal-api", "producer": "tls-scan"},
-    {"id": "keycloak", "producer": "tls-scan"},
-    {"id": "openbao", "producer": "tls-scan"},
-    {"id": "kafka-broker", "producer": "tls-scan"},
-    {"id": "bundled-postgres", "producer": "tls-scan"},
-    {"id": "operator-fulfillment-oauth", "producer": "build-osac-operator", "artifact": "junit-osac-operator.xml"},
-    {"id": "operator-verified-fulfillment", "producer": "build-osac-operator", "artifact": "junit-osac-operator.xml"},
-    {"id": "csi-vendor", "producer": "build-osac-csi-driver", "artifact": "junit-osac-csi-driver.xml"},
-    {"id": "metering-kafka", "producer": "unit-tests-osac-metering", "artifact": "junit-osac-metering.xml"},
-    {"id": "notifications-kafka", "producer": "unit-tests-osac-notifications", "artifact": "junit-osac-notifications.xml"},
-    {"id": "fulfillment-m360", "producer": "unit-tests-fulfillment-service", "artifact": "junit-fulfillment-service.xml"},
-    {"id": "fulfillment-mcp", "producer": "unit-tests-fulfillment-service", "artifact": "junit-fulfillment-service.xml"},
-    {"id": "fulfillment-kafka-tool", "producer": "unit-tests-fulfillment-service", "artifact": "junit-fulfillment-service.xml"},
-    {"id": "baremetal-nico", "producer": "build-bare-metal-fulfillment-operator", "artifact": "junit-bare-metal.xml"},
-    {"id": "baremetal-secretapi", "producer": "build-bare-metal-fulfillment-operator", "artifact": "junit-bare-metal.xml"},
-    {"id": "baremetal-installation-setting", "producer": "build-bare-metal-fulfillment-operator", "artifact": "junit-bare-metal.xml"}
+    {
+      "id": "fulfillment-grpc",
+      "producer": "tls-scan"
+    },
+    {
+      "id": "fulfillment-internal-api",
+      "producer": "tls-scan"
+    },
+    {
+      "id": "keycloak",
+      "producer": "tls-scan"
+    },
+    {
+      "id": "openbao",
+      "producer": "tls-scan"
+    },
+    {
+      "id": "kafka-broker",
+      "producer": "tls-scan"
+    },
+    {
+      "id": "bundled-postgres",
+      "producer": "tls-scan"
+    },
+    {
+      "id": "operator-fulfillment-oauth",
+      "producer": "build-osac-operator",
+      "artifact": "junit-osac-operator.xml"
+    },
+    {
+      "id": "operator-verified-fulfillment",
+      "producer": "build-osac-operator",
+      "artifact": "junit-osac-operator.xml"
+    },
+    {
+      "id": "csi-fulfillment",
+      "producer": "build-osac-csi-driver",
+      "artifact": "junit-osac-csi-driver.xml"
+    },
+    {
+      "id": "csi-vendor-proxy",
+      "producer": "scope-decision",
+      "artifact": null,
+      "note": "Vendor CSI proxy uses plaintext gRPC over unix domain sockets (inherently secure via filesystem permissions); TCP vendor endpoints are a future scope decision, not a covered pass"
+    },
+    {
+      "id": "metering-kafka",
+      "producer": "unit-tests-osac-metering",
+      "artifact": "junit-osac-metering.xml"
+    },
+    {
+      "id": "notifications-kafka",
+      "producer": "unit-tests-osac-notifications",
+      "artifact": "junit-osac-notifications.xml"
+    },
+    {
+      "id": "fulfillment-m360",
+      "producer": "unit-tests-fulfillment-service",
+      "artifact": "junit-fulfillment-service.xml"
+    },
+    {
+      "id": "fulfillment-mcp",
+      "producer": "unit-tests-fulfillment-service",
+      "artifact": "junit-fulfillment-service.xml"
+    },
+    {
+      "id": "fulfillment-kafka-tool",
+      "producer": "unit-tests-fulfillment-service",
+      "artifact": "junit-fulfillment-service.xml"
+    },
+    {
+      "id": "baremetal-nico",
+      "producer": "build-bare-metal-fulfillment-operator",
+      "artifact": "junit-bare-metal.xml"
+    },
+    {
+      "id": "baremetal-secretapi",
+      "producer": "build-bare-metal-fulfillment-operator",
+      "artifact": "junit-bare-metal.xml"
+    },
+    {
+      "id": "baremetal-installation-setting",
+      "producer": "build-bare-metal-fulfillment-operator",
+      "artifact": "junit-bare-metal.xml"
+    },
+    {
+      "id": "notifications-webhook",
+      "producer": "unit-tests-osac-notifications",
+      "artifact": "junit-osac-notifications.xml",
+      "required_test": "TestWebhookDeliveryTLS13"
+    },
+    {
+      "id": "notifications-grpc",
+      "producer": "unit-tests-osac-notifications",
+      "artifact": "junit-osac-notifications.xml",
+      "required_test": "TestGRPCDialTLS13"
+    }
   ]
 }

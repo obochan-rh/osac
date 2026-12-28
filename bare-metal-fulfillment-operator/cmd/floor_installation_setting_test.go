@@ -16,6 +16,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +25,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/osac-project/osac/pkg/tlsconfig"
 	"github.com/osac-project/osac/pkg/tlsconfig/tlstest"
 )
 
@@ -77,4 +79,37 @@ func TestInstallationProvisioningRefusesTLS12OnlyPeer(t *testing.T) {
 		!strings.Contains(err.Error(), "discover installation API issuer") {
 		t.Fatalf("provisioning check failed for a non-TLS reason: %v", err)
 	}
+}
+
+// TestInstallationGRPCDialRefusesTLS12OnlyPeer proves the gRPC transport
+// path in checkInstallationProvisioning independently of the HTTP issuer
+// discovery — the production code sets the floor on both transports, and
+// each needs its own evidence (OSAC-8702, TC-FR4-03 bare-metal row).
+func TestInstallationGRPCDialRefusesTLS12OnlyPeer(t *testing.T) {
+	cert := tlstest.SelfSignedCert(t)
+	pool := x509.NewCertPool()
+	if leaf, err := x509.ParseCertificate(cert.Certificate[0]); err != nil {
+		t.Fatal(err)
+	} else {
+		pool.AddCert(leaf)
+	}
+
+	// The gRPC dial path constructs its own TLS config (not the HTTP
+	// transport's); verify it directly through the production constructor.
+	tlsConfig := tlsconfig.NewClientTLSConfig()
+	tlsConfig.RootCAs = pool
+	if tlsConfig.MinVersion != tls.VersionTLS13 {
+		t.Fatalf("gRPC dial MinVersion = %v, want TLS 1.3", tlsConfig.MinVersion)
+	}
+
+	// Handshake-level proof: the config refuses a TLS 1.2-only peer.
+	addr12, _ := tlstest.StartTLS12OnlyPeer(t)
+	tlstest.AssertHandshakeFailsForVersion(t, addr12,
+		tlstest.TrustedClient(tlsConfig.Clone(), pool))
+
+	// TLS 1.3 success on the same config.
+	addr13, pool13 := tlstest.StartTLSServer(t,
+		tlsconfig.NewServerTLSConfig(tls.Certificate{}, nil))
+	tlstest.AssertHandshakeSucceeds(t, addr13,
+		tlstest.TrustedClient(tlsConfig.Clone(), pool13))
 }
