@@ -137,4 +137,4 @@ repos:
     # that exists to build those peers. The hook guards production code
     # only.
     exclude: (_test\.go$|testdata/|^tests/|pkg/tlsconfig/tlstest/)
-    entry: bash -c 'out=$(grep -nHE "(MinVersion[[:space:]]*[:=][[:space:]]*|MaxVersion:[[:space:]]*)tls\.VersionTLS1(0|1|2)\b" "$@" | grep -v "nolint:osac-tls-floor" || true); if [ -n "$out" ]; then echo "explicit below-floor TLS MinVersion (use the shared tlsconfig package; registered exceptions carry nolint:osac-tls-floor):"; echo "$out"; exit 1; fi' bash
+    entry: bash -c 'out=$(grep -nHE "(MinVersion[[:space:]]*[:=][[:space:]]*|MaxVersion[[:space:]]*[:=][[:space:]]*)tls\.VersionTLS1(0|1|2)\b" "$@" | grep -v "nolint:osac-tls-floor" || true); if [ -n "$out" ]; then echo "explicit below-floor TLS MinVersion or MaxVersion cap (use the shared tlsconfig package; registered exceptions carry nolint:osac-tls-floor):"; echo "$out"; exit 1; fi' bash

@@ -466,11 +466,18 @@ func newManagementTrustRootCAs(reader client.Reader) (*x509.CertPool, error) {
 }
 
 func newDiscoveryIgnitionFetcherWithRoots(roots *x509.CertPool) (baremetalworker.IgnitionFetcher, error) {
+	// Both paths enforce the shared TLS floor (OSAC-8702): the nil-roots
+	// path uses the default transport (whose TLSClientConfig is nil — Go's
+	// TLS 1.2 default), so it needs a floor config too. The custom-roots
+	// path preserves the supplied trust roots on top of the floor.
 	if roots == nil {
-		return baremetalworker.NewIgnitionFetcher(nil), nil
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.TLSClientConfig = tlsconfig.NewClientTLSConfig()
+		return baremetalworker.NewIgnitionFetcher(&http.Client{Transport: transport}), nil
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = &tls.Config{RootCAs: roots}
+	transport.TLSClientConfig = tlsconfig.NewClientTLSConfig()
+	transport.TLSClientConfig.RootCAs = roots
 	return baremetalworker.NewIgnitionFetcher(&http.Client{Transport: transport}), nil
 }
 
@@ -1615,7 +1622,7 @@ func createGrpcConn(
 	if plaintext {
 		transportCreds = insecurecredentials.NewCredentials()
 	} else {
-		tlsConfig := &tls.Config{}
+		tlsConfig := tlsconfig.NewClientTLSConfig()
 		if insecure {
 			tlsConfig.InsecureSkipVerify = true
 		} else if len(caFiles) > 0 && caFiles[0] != "" {

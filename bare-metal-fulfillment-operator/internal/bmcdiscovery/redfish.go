@@ -40,7 +40,7 @@ const bmcRedfishTargetID = "bmc-redfish"
 
 func init() {
 	tlsconfig.RegisterException(bmcRedfishTargetID, tls.VersionTLS12,
-		"fielded BMC firmware includes TLS 1.2-only implementations",
+		"fielded BMC firmware includes TLS 1.2-only implementations; a BMC below this minimum fails provisioning with firmware-upgrade guidance",
 		"bare-metal team")
 }
 

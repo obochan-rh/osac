@@ -94,4 +94,9 @@ func TestRegistrationMatchesPolicyFile(t *testing.T) {
 	if entry.Owner != rec.Owner {
 		t.Errorf("policy owner = %q, runtime owner = %q", entry.Owner, rec.Owner)
 	}
+	// Compare all three fields: a matching target ID alone must not pass
+	// the drift check (OSAC-9587).
+	if entry.Reason != rec.Reason {
+		t.Errorf("policy reason = %q, runtime reason = %q", entry.Reason, rec.Reason)
+	}
 }
