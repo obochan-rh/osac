@@ -35,7 +35,7 @@ def make_evidence(td: pathlib.Path, *, verdict_pass: bool = True,
         "targets": [
             {"id": t, "kind": "pass"} for t in
             ["fulfillment-grpc", "fulfillment-internal-api", "keycloak",
-             "openbao", "kafka-broker", "bundled-postgres"]
+             "openbao", "kafka-broker", "bundled-postgres", "keycloak-database"]
         ] + ([{"id": "operator-fulfillment-oauth", "kind": "below-floor"}]
              if not verdict_pass else []),
     }

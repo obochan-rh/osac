@@ -31,6 +31,33 @@ TABLE = ROOT / "docs/security/tls-compliance.md"
 VALID_MINIMA = {"TLSv1.3", "TLSv1.2"}
 
 
+def _resolve_string(arg: str, file_text: str, go_file: pathlib.Path) -> str | None:
+    """Resolve a Go argument to a string: literal or const reference."""
+    arg = arg.strip()
+    literal = re.match(r'^"(.*)"$', arg, re.DOTALL)
+    if literal:
+        return literal.group(1)
+    # Const: search for `const <name> = "value"` or `<name> = "value"` in the same file
+    pattern = re.compile(rf"\b{re.escape(arg)}\s*=\s*\"([^\"]+)\"")
+    m = pattern.search(file_text)
+    if m:
+        return m.group(1)
+    return None
+
+
+def _extract_string_literal(arg: str) -> str:
+    """Extract the string value from a Go string-literal argument."""
+    arg = arg.strip()
+    # Single string literal (may be multi-line with backtick or quote continuation)
+    literal = re.match(r'^"(.*)"$', arg, re.DOTALL)
+    if literal:
+        return literal.group(1)
+    backtick = re.match(r"^`(.*)`$", arg, re.DOTALL)
+    if backtick:
+        return backtick.group(1)
+    return arg  # best effort: return the raw text
+
+
 def fail(msg: str) -> None:
     print(f"tls-policy drift: {msg}", file=sys.stderr)
     sys.exit(1)
@@ -56,42 +83,47 @@ def main() -> None:
         policy_targets[entry["target"]] = entry
 
     # --- Runtime call sites (registration is string-literal keyed) ---
-    call_sites: dict[str, str] = {}
+    # Extract the full registration record: target, minimum, reason, owner.
+    TLS_VERSION_MAP = {"tls.VersionTLS12": "TLSv1.2", "tls.VersionTLS13": "TLSv1.3"}
+    registrations: dict[str, dict] = {}  # target -> {minimum, reason, owner, source}
     for go_file in ROOT.glob("**/*.go"):
-        if any(part in go_file.parts for part in ("_test.go", "vendor", ".git")):
-            continue
-        if go_file.name.endswith("_test.go"):
+        if go_file.name.endswith("_test.go") or "vendor" in go_file.parts or ".git" in go_file.parts:
             continue
         text = go_file.read_text(errors="replace")
-        for match in re.finditer(r"RegisterException\(\s*([\w.]+)\s*,", text):
-            arg = match.group(1)
-            literal = re.match(r'^"(.*)"$', arg)
-            target = literal.group(1) if literal else arg  # const: resolved below
-            call_sites.setdefault(target, str(go_file.relative_to(ROOT)))
+        # Find RegisterException calls and extract all four arguments
+        for match in re.finditer(
+                r"RegisterException\(\s*(.+?)\s*,\s*(.+?)\s*,\s*\n?\s*(.+?)\s*,\s*\n?\s*(.+?)\s*\)",
+                text, re.DOTALL):
+            target_arg, min_arg, reason_arg, owner_arg = match.groups()
+            # Resolve the target (may be a const or a string literal)
+            target = _resolve_string(target_arg, text, go_file)
+            if not target:
+                continue
+            # Resolve the minimum (tls.VersionTLS12 → TLSv1.2)
+            minimum = TLS_VERSION_MAP.get(min_arg.strip(), min_arg.strip().strip('"'))
+            # Reason and owner are string literals (possibly multi-line)
+            reason = _extract_string_literal(reason_arg)
+            owner = _extract_string_literal(owner_arg)
+            rel = str(go_file.relative_to(ROOT))
+            registrations[target] = {
+                "minimum": minimum, "reason": reason, "owner": owner, "source": rel,
+            }
 
-    # Resolve const-referenced targets via their defining line.
-    resolved: dict[str, str] = {}
-    for target, path in call_sites.items():
-        if target.startswith('"'):
-            resolved[target.strip('"')] = path
-        else:
-            pattern = re.compile(
-                rf"\b(?:const\s+)?{re.escape(target)}\s*=\s*\"([^\"]+)\"")
-            for go_file in ROOT.glob("**/*.go"):
-                if go_file.name.endswith("_test.go") or "vendor" in go_file.parts:
-                    continue
-                m = pattern.search(go_file.read_text(errors="replace"))
-                if m:
-                    resolved[m.group(1)] = path
-                    break
-
-    # --- Runtime vs policy ---
-    for target in resolved:
+    # --- Runtime vs policy: compare full records ---
+    for target, reg in registrations.items():
         if target not in policy_targets:
-            fail(f"runtime registration {target!r} (registered in {resolved[target]}) "
+            fail(f"runtime registration {target!r} (in {reg['source']}) "
                  f"has no tls-policy.yaml entry")
+        else:
+            entry = policy_targets[target]
+            for field, reg_value in (("minimum", reg["minimum"]),
+                                     ("reason", reg["reason"]),
+                                     ("owner", reg["owner"])):
+                if entry.get(field) != reg_value:
+                    fail(f"runtime registration {target!r} {field} = {reg_value!r}, "
+                         f"policy file has {entry.get(field)!r} (in {reg['source']})")
     for target in policy_targets:
-        if target not in resolved:
+        if target not in registrations:
             fail(f"tls-policy.yaml entry {target!r} has no runtime RegisterException call")
 
     # --- Published table ---

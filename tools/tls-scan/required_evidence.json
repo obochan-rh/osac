@@ -25,6 +25,10 @@
       "producer": "tls-scan"
     },
     {
+      "id": "keycloak-database",
+      "producer": "tls-scan"
+    },
+    {
       "id": "operator-fulfillment-oauth",
       "producer": "build-osac-operator",
       "artifact": "junit-osac-operator.xml"

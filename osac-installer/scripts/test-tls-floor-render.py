@@ -41,21 +41,26 @@ def render(*args: str) -> list[dict]:
 
 def check_keycloak(docs: list[dict]) -> None:
     matches = [d for d in docs if d.get("kind") == "Deployment"
-               and d.get("metadata", {}).get("name", "").startswith("keycloak")]
+               and d.get("metadata", {}).get("name", "").startswith("keycloak")
+               and "database" not in d.get("metadata", {}).get("name", "")]
     assert matches, "expected a Keycloak deployment"
     env = matches[0]["spec"]["template"]["spec"]["containers"][0]["env"]
     protocols = [e for e in env if e["name"] == "KC_HTTPS_PROTOCOLS"]
     assert protocols, "KC_HTTPS_PROTOCOLS missing from the Keycloak deployment"
+    assert len(protocols) == 1, (
+        f"KC_HTTPS_PROTOCOLS appears {len(protocols)} times — "
+        f"keycloak.extraEnv must not override the TLS floor setting")
     assert protocols[0]["value"] == "TLSv1.3", f"KC_HTTPS_PROTOCOLS = {protocols[0]['value']!r}"
 
 
 def check_postgres(docs: list[dict]) -> None:
     matches = [d for d in docs if d.get("kind") == "ConfigMap"
                and "server.conf" in (d.get("data") or {})]
-    assert matches, "expected the bundled PostgreSQL server.conf ConfigMap"
-    conf = matches[0]["data"]["server.conf"]
-    assert "ssl_min_protocol_version = 'TLSv1.3'" in conf, \
-        f"ssl_min_protocol_version missing from server.conf:\n{conf}"
+    assert matches, "expected PostgreSQL server.conf ConfigMaps"
+    for cm in matches:
+        conf = cm["data"]["server.conf"]
+        assert "ssl_min_protocol_version = 'TLSv1.3'" in conf, \
+            f"ssl_min_protocol_version missing from {cm['metadata']['name']}:\n{conf}"
 
 
 def check_openbao(docs: list[dict]) -> None:
@@ -100,6 +105,10 @@ def main() -> None:
         kc = templates / "keycloak"
         kc.mkdir()
         shutil.copy2(INFRA_CHART / "templates/keycloak/resources.yaml", kc / "resources.yaml")
+        # The Keycloak templates read files/server.conf via .Files.Get
+        files_dir = chart / "files"
+        files_dir.mkdir()
+        shutil.copy2(INFRA_CHART / "files/server.conf", files_dir / "server.conf")
 
         docs = render(
             str(chart),
