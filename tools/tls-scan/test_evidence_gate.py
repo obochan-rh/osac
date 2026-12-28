@@ -42,8 +42,14 @@ def make_evidence(td: pathlib.Path, *, verdict_pass: bool = True,
     (td / "tls-scan-verdict.json").write_text(json.dumps(verdict))
 
     junit = '''<?xml version="1.0" encoding="UTF-8"?>
-<testsuites tests="17" failures="0" errors="0">
+<testsuites tests="19" failures="0" errors="0">
   <testsuite name="floor" tests="17" failures="0" errors="0"/>
+  <testsuite name="ssrf" tests="1" failures="0" errors="0">
+    <testcase name="TestWebhookDeliveryTLS13" classname="ssrf" time="0.001"/>
+  </testsuite>
+  <testsuite name="grpc" tests="1" failures="0" errors="0">
+    <testcase name="TestGRPCDialTLS13" classname="grpc" time="0.001"/>
+  </testsuite>
 </testsuites>'''
     for name in ("junit-osac-operator.xml", "junit-osac-csi-driver.xml",
                  "junit-osac-metering.xml", "junit-osac-notifications.xml",
@@ -94,11 +100,52 @@ def test_build_tag_mismatch() -> None:
         print("gate build-tag-mismatch: OK")
 
 
+def test_required_test_missing() -> None:
+    """The gate must reject a cell whose required_test is absent from the JUnit report."""
+    with tempfile.TemporaryDirectory() as td:
+        td = pathlib.Path(td)
+        make_evidence(td)
+        # Overwrite one JUnit file with a report that lacks the required test
+        junit_no_case = '''<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="1" failures="0" errors="0">
+  <testsuite name="other" tests="1" failures="0" errors="0">
+    <testcase name="TestSomethingElse" classname="other" time="0.001"/>
+  </testsuite>
+</testsuites>'''
+        (td / "junit-osac-notifications.xml").write_text(junit_no_case)
+        proc = run_gate(td)
+        assert proc.returncode == 1
+        assert "not found" in proc.stderr or "did not run" in proc.stderr
+        print("gate required-test-missing: OK")
+
+
+def test_required_test_skipped() -> None:
+    """The gate must reject a cell whose required_test was skipped."""
+    with tempfile.TemporaryDirectory() as td:
+        td = pathlib.Path(td)
+        make_evidence(td)
+        junit_skipped = '''<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="1" failures="0" errors="0">
+  <testsuite name="ssrf" tests="1" failures="0" errors="0">
+    <testcase name="TestWebhookDeliveryTLS13" classname="ssrf" time="0.001">
+      <skipped/>
+    </testcase>
+  </testsuite>
+</testsuites>'''
+        (td / "junit-osac-notifications.xml").write_text(junit_skipped)
+        proc = run_gate(td)
+        assert proc.returncode == 1
+        assert "skipped" in proc.stderr
+        print("gate required-test-skipped: OK")
+
+
 def main() -> None:
     test_pass()
     test_missing_artifact()
     test_scan_verdict_below_floor()
     test_build_tag_mismatch()
+    test_required_test_missing()
+    test_required_test_skipped()
     print("evidence-gate: all tests OK")
 
 

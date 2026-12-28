@@ -557,28 +557,39 @@ proto-check:
   - '!proto/**/*.md'
 
 # Gates check-pull-request.yaml.
+# pkg/** included: the fulfillment image builds from the repo root and
+# compiles the shared tlsconfig package (OSAC-8702).
 fulfillment-service-checks:
-  - '{fulfillment-service/**,.github/workflows/check-pull-request.yaml}'
+  - '{fulfillment-service/**,pkg/**,.containerignore,.github/workflows/check-pull-request.yaml}'
   - '!fulfillment-service/LICENSE'
   - '!fulfillment-service/**/*.md'
   - '!fulfillment-service/docs/**'
+  - '!pkg/**/*_test.go'
 
 # Gates build-image.yaml.
+# pkg/** and the root build-context files are included: the operator image
+# builds from the repo root and compiles the shared tlsconfig package
+# (OSAC-8702). A shared-source-only change must trigger this build.
 build-osac-operator:
-  - '{osac-operator/**,.github/workflows/build-image.yaml}'
+  - '{osac-operator/**,pkg/**,.containerignore,.github/workflows/build-image.yaml}'
   - '!osac-operator/LICENSE'
   - '!osac-operator/**/*.md'
   - '!osac-operator/docs/**'
+  - '!pkg/**/*_test.go'
 
 # Gates build-bmf-image.yaml. The workflow file itself is folded into the
 # brace-alternation entry: as a second bare positive entry it would make the
 # filter unsatisfiable under 'every' (no file is both under
 # bare-metal-fulfillment-operator/** and the workflow file).
+# pkg/** and the root build-context files are included: the bare-metal
+# operator image builds from the repo root and compiles the shared
+# tlsconfig package (OSAC-8702).
 build-bare-metal-fulfillment-operator:
-  - '{bare-metal-fulfillment-operator/**,.github/workflows/build-bmf-image.yaml}'
+  - '{bare-metal-fulfillment-operator/**,pkg/**,.containerignore,.github/workflows/build-bmf-image.yaml}'
   - '!bare-metal-fulfillment-operator/LICENSE'
   - '!bare-metal-fulfillment-operator/**/*.md'
   - '!bare-metal-fulfillment-operator/docs/**'
+  - '!pkg/**/*_test.go'
 
 # Gates ansible-lint.yml.
 ansible-osac-aap:
