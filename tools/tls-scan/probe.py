@@ -31,21 +31,29 @@ import struct
 SSL_REQUEST = struct.pack("!ii", 8, 80877103)
 
 
-def handshake(address: str, min_version, max_version, *, postgres: bool) -> bool | None:
-    """Attempt one TLS handshake. True/False on a completed negotiation
-    attempt; None when the probe could not run (connect/procol error
-    before the TLS layer)."""
+def handshake(address: str, min_version, max_version, *, postgres: bool) -> tuple[bool | None, str | None]:
+    """Attempt one TLS handshake.
+
+    Returns (succeeded, rejection_reason):
+    - (True, None): handshake completed
+    - (False, "protocol_version"): the server rejected the requested
+      protocol version — definitive proof of a version floor
+    - (False, "cipher_suite"): no shared cipher suite — ambiguous; could
+      be a version or cipher incompatibility, not proof of the floor
+    - (False, None): handshake failed for another reason — inconclusive
+    - (None, None): the probe could not run (connection refused)
+    """
     host, port = address.rsplit(":", 1)
     try:
         raw = socket.create_connection((host, int(port)), timeout=10)
     except OSError:
-        return None
+        return None, None
     try:
         if postgres:
             raw.sendall(SSL_REQUEST)
             response = raw.recv(1)
             if response != b"S":
-                return False  # server unwilling to negotiate SSL at all
+                return False, None  # server unwilling to negotiate SSL
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
@@ -53,9 +61,16 @@ def handshake(address: str, min_version, max_version, *, postgres: bool) -> bool
         ctx.maximum_version = max_version
         try:
             with ctx.wrap_socket(raw) as tls_sock:
-                return tls_sock.version() is not None
-        except (ssl.SSLError, OSError):
-            return False
+                return tls_sock.version() is not None, None
+        except ssl.SSLError as e:
+            msg = str(e).lower()
+            if "protocol version" in msg or "wrong version number" in msg:
+                return False, "protocol_version"
+            if "no cipher suite" in msg or "handshake failure" in msg:
+                return False, "cipher_suite"
+            return False, None  # other SSL error: inconclusive
+        except OSError:
+            return False, None  # transport error: inconclusive
     finally:
         try:
             raw.close()

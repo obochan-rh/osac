@@ -31,17 +31,20 @@
     {
       "id": "operator-fulfillment-oauth",
       "producer": "build-osac-operator",
-      "artifact": "junit-osac-operator.xml"
+      "artifact": "junit-osac-operator.xml",
+      "required_test": "TestFulfillmentOAuthRefusesTLS12OnlyPeer"
     },
     {
       "id": "operator-verified-fulfillment",
       "producer": "build-osac-operator",
-      "artifact": "junit-osac-operator.xml"
+      "artifact": "junit-osac-operator.xml",
+      "required_test": "TestVerifiedFulfillmentRefusesTLS12OnlyPeer"
     },
     {
       "id": "csi-fulfillment",
       "producer": "build-osac-csi-driver",
-      "artifact": "junit-osac-csi-driver.xml"
+      "artifact": "junit-osac-csi-driver.xml",
+      "required_test": "TestFulfillmentTLSConfigHandshakeRefusesTLS12OnlyPeer"
     },
     {
       "id": "csi-vendor-proxy",
@@ -52,42 +55,50 @@
     {
       "id": "metering-kafka",
       "producer": "unit-tests-osac-metering",
-      "artifact": "junit-osac-metering.xml"
+      "artifact": "junit-osac-metering.xml",
+      "required_test": "TestConfigureRefusesTLS12OnlyPeer"
     },
     {
       "id": "notifications-kafka",
       "producer": "unit-tests-osac-notifications",
-      "artifact": "junit-osac-notifications.xml"
+      "artifact": "junit-osac-notifications.xml",
+      "required_test": "TestConfigureRefusesTLS12OnlyPeer"
     },
     {
       "id": "fulfillment-m360",
       "producer": "unit-tests-fulfillment-service",
-      "artifact": "junit-fulfillment-service.xml"
+      "artifact": "junit-fulfillment-service.xml",
+      "required_test": "TestClientRefusesTLS12OnlyPeer"
     },
     {
       "id": "fulfillment-mcp",
       "producer": "unit-tests-fulfillment-service",
-      "artifact": "junit-fulfillment-service.xml"
+      "artifact": "junit-fulfillment-service.xml",
+      "required_test": "TestConfigureTLSRefusesTLS12OnlyPeer"
     },
     {
       "id": "fulfillment-kafka-tool",
       "producer": "unit-tests-fulfillment-service",
-      "artifact": "junit-fulfillment-service.xml"
+      "artifact": "junit-fulfillment-service.xml",
+      "required_test": "TestConfigureTLSRefusesTLS12OnlyPeer"
     },
     {
       "id": "baremetal-nico",
       "producer": "build-bare-metal-fulfillment-operator",
-      "artifact": "junit-bare-metal.xml"
+      "artifact": "junit-bare-metal.xml",
+      "required_test": "TestClientRefusesTLS12OnlyPeer"
     },
     {
       "id": "baremetal-secretapi",
       "producer": "build-bare-metal-fulfillment-operator",
-      "artifact": "junit-bare-metal.xml"
+      "artifact": "junit-bare-metal.xml",
+      "required_test": "TestNewTLSConfigRefusesTLS12OnlyPeer"
     },
     {
       "id": "baremetal-installation-setting",
       "producer": "build-bare-metal-fulfillment-operator",
-      "artifact": "junit-bare-metal.xml"
+      "artifact": "junit-bare-metal.xml",
+      "required_test": "TestInstallationGRPCDialRefusesTLS12OnlyPeer"
     },
     {
       "id": "notifications-webhook",

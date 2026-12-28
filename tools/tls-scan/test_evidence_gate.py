@@ -15,6 +15,21 @@ GATE = pathlib.Path(__file__).resolve().parent / "evidence_gate.py"
 REQUIRED = pathlib.Path(__file__).resolve().parent / "required_evidence.json"
 
 
+_JUNIT_CASES = {
+    "junit-osac-operator.xml": ["TestFulfillmentOAuthRefusesTLS12OnlyPeer",
+                                 "TestVerifiedFulfillmentRefusesTLS12OnlyPeer"],
+    "junit-osac-csi-driver.xml": ["TestFulfillmentTLSConfigHandshakeRefusesTLS12OnlyPeer"],
+    "junit-osac-metering.xml": ["TestConfigureRefusesTLS12OnlyPeer"],
+    "junit-osac-notifications.xml": ["TestConfigureRefusesTLS12OnlyPeer",
+                                      "TestWebhookDeliveryTLS13", "TestGRPCDialTLS13"],
+    "junit-fulfillment-service.xml": ["TestClientRefusesTLS12OnlyPeer",
+                                       "TestConfigureTLSRefusesTLS12OnlyPeer"],
+    "junit-bare-metal.xml": ["TestClientRefusesTLS12OnlyPeer",
+                              "TestNewTLSConfigRefusesTLS12OnlyPeer",
+                              "TestInstallationGRPCDialRefusesTLS12OnlyPeer"],
+}
+
+
 def run_gate(evidence_dir: pathlib.Path, build_sha: str = "abc123",
              policy_rev: str = "30") -> subprocess.CompletedProcess:
     return subprocess.run(
@@ -41,23 +56,19 @@ def make_evidence(td: pathlib.Path, *, verdict_pass: bool = True,
     }
     (td / "tls-scan-verdict.json").write_text(json.dumps(verdict))
 
-    junit = '''<?xml version="1.0" encoding="UTF-8"?>
-<testsuites tests="19" failures="0" errors="0">
-  <testsuite name="floor" tests="17" failures="0" errors="0"/>
-  <testsuite name="ssrf" tests="1" failures="0" errors="0">
-    <testcase name="TestWebhookDeliveryTLS13" classname="ssrf" time="0.001"/>
-  </testsuite>
-  <testsuite name="grpc" tests="1" failures="0" errors="0">
-    <testcase name="TestGRPCDialTLS13" classname="grpc" time="0.001"/>
-  </testsuite>
-</testsuites>'''
     for name in ("junit-osac-operator.xml", "junit-osac-csi-driver.xml",
                  "junit-osac-metering.xml", "junit-osac-notifications.xml",
                  "junit-fulfillment-service.xml", "junit-bare-metal.xml"):
         if missing_artifact and name == "junit-bare-metal.xml":
             continue  # simulate a missing artifact
-        (td / name).write_text(junit)
-
+        cases = _JUNIT_CASES.get(name, [])
+        case_xml = "".join(
+            f'<testcase name="{c}" classname="floor" time="0.001"/>\n' for c in cases)
+        (td / name).write_text(
+            f'<?xml version="1.0" encoding="UTF-8"?>\n'
+            f'<testsuites tests="{len(cases)}" failures="0" errors="0">\n'
+            f'<testsuite name="floor" tests="{len(cases)}" failures="0" errors="0">\n'
+            f'{case_xml}</testsuite>\n</testsuites>\n')
 
 def test_pass() -> None:
     with tempfile.TemporaryDirectory() as td:

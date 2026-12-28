@@ -123,11 +123,48 @@ def test_full_failure_matrix() -> None:
     print("failure matrix: OK")
 
 
+def test_exception_target_passes_without_tls13() -> None:
+    """A TLS 1.2-only target with an approved exception must pass,
+    even though it doesn't accept TLS 1.3 (review finding: the evaluator
+    used to require TLS 1.3 for excepted targets)."""
+    results = {"targets": {
+        "excepted-target": {"reachable": True, "tls13": False,
+                            "tls13_rejection": "protocol_version",
+                            "tls12": True, "tls12_rejection": None},
+    }}
+    policy = POLICY.replace("bmc-redfish", "excepted-target")
+    targets = "targets:\n  - id: excepted-target\n    kind: tls-scan\n    address: a:1\n"
+    proc = run_evaluate(results, policy, targets)
+    assert proc.returncode == 0, proc.stderr
+    verdict = json.loads(proc.stdout)
+    assert verdict["passed"] is True
+    assert verdict["targets"][0]["kind"] == "pass"
+    assert verdict["targets"][0]["exception"] == "TLSv1.2"
+    print("exception-without-tls13: OK")
+
+
+def test_cipher_mismatch_is_inconclusive() -> None:
+    """A cipher-suite rejection is not proof of the protocol floor —
+    the evaluator must treat it as inconclusive."""
+    results = {"targets": {
+        "cipher-target": {"reachable": True, "tls13": False,
+                          "tls13_rejection": "cipher_suite",
+                          "tls12": True, "tls12_rejection": None},
+    }}
+    targets = "targets:\n  - id: cipher-target\n    kind: tls-scan\n    address: a:1\n"
+    proc = run_evaluate(results, POLICY, targets)
+    assert proc.returncode == 1
+    assert "ambiguous" in proc.stderr or "inconclusive" in proc.stderr
+    print("cipher-mismatch-inconclusive: OK")
+
+
 def main() -> None:
     test_pass()
     test_exception_entry_passes_with_tls12()
     test_below_floor_fails()
     test_full_failure_matrix()
+    test_exception_target_passes_without_tls13()
+    test_cipher_mismatch_is_inconclusive()
     print("evaluate: all tests OK")
 
 

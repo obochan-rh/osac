@@ -103,11 +103,16 @@ def run_tls_scan(build_sha: str, k8s: K8sClient) -> ScanVerdict:
         check=True, capture_output=True, text=True)
     scan_output = result.stdout
 
-    with open(env("GITHUB_WORKSPACE", default=str(REPO_ROOT)) + "/tls-scan-results.json",
-              "w", encoding="utf-8") as handle:
-        handle.write(scan_output)
+    # Write to a directory the workflow retains: prefer the test-output
+    # directory if the e2e framework provides one, else the workspace root.
+    output_dir = pathlib.Path(env("TEST_OUTPUT_DIR",
+                                  default=env("GITHUB_WORKSPACE",
+                                              default=str(REPO_ROOT))))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    results_path = output_dir / "tls-scan-results.json"
+    results_path.write_text(scan_output, encoding="utf-8")
 
-    results_path = pathlib.Path(env("GITHUB_WORKSPACE", default=str(REPO_ROOT))) / "tls-scan-results.json"
+    # results_path is set above
     evaluate = subprocess.run(
         ["python3", str(SCAN_DIR / "evaluate.py"),
          "--results", str(results_path),
@@ -115,9 +120,8 @@ def run_tls_scan(build_sha: str, k8s: K8sClient) -> ScanVerdict:
          "--build-sha", build_sha],
         check=False, capture_output=True, text=True)
 
-    with open(env("GITHUB_WORKSPACE", default=str(REPO_ROOT)) + "/tls-scan-verdict.json",
-              "w", encoding="utf-8") as handle:
-        handle.write(evaluate.stdout)
+    verdict_path = output_dir / "tls-scan-verdict.json"
+    verdict_path.write_text(evaluate.stdout, encoding="utf-8")
 
     verdict = json.loads(evaluate.stdout) if evaluate.stdout.strip() else {}
     return ScanVerdict(passed=evaluate.returncode == 0, verdict=verdict)

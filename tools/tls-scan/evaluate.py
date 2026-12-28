@@ -76,31 +76,68 @@ def main() -> None:
             verdict_rows.append({"id": target_id, "kind": "unreachable", "detail": kind})
             failures.append(f"{target_id}: unreachable ({kind} probe)")
             continue
-        if entry.get("tls13") is None or entry.get("tls12") is None:
-            verdict_rows.append({"id": target_id, "kind": "inconclusive", "detail": kind})
+        # An ambiguous rejection (cipher_suite or None) is NOT proof of a
+        # protocol-version floor — treat it as inconclusive.
+        tls13 = entry.get("tls13")
+        tls12 = entry.get("tls12")
+        tls13_rejection = entry.get("tls13_rejection")
+        tls12_rejection = entry.get("tls12_rejection")
+        if tls13 is None or tls12 is None:
+            verdict_rows.append({"id": target_id, "kind": "inconclusive",
+                                 "detail": f"{kind} probe: connection-level failure"})
             failures.append(f"{target_id}: inconclusive result ({kind} probe)")
             continue
+        # If the target rejects TLS 1.3 for a non-version reason, that is
+        # inconclusive — not proof of the floor.
+        if tls13 is False and tls13_rejection not in ("protocol_version", None):
+            if tls13_rejection == "cipher_suite":
+                verdict_rows.append({"id": target_id, "kind": "inconclusive",
+                                     "detail": f"TLS 1.3 probe rejected: {tls13_rejection}"})
+                failures.append(
+                    f"{target_id}: TLS 1.3 handshake failed with cipher-suite "
+                    f"mismatch — ambiguous, not proof of the protocol floor")
+                continue
         exception = exceptions.get(target_id)
         allowed_min = 0x0303 if exception == "TLSv1.2" else FLOOR_MIN
-        if entry.get("tls12") and allowed_min > 0x0303:
+
+        # Check the target meets its approved minimum (floor or exception).
+        if allowed_min == FLOOR_MIN and not entry.get("tls13"):
+            # Non-excepted target must accept TLS 1.3.
+            verdict_rows.append({"id": target_id, "kind": "below-floor",
+                                 "accepted": "none"})
+            failures.append(f"{target_id}: does not accept TLSv1.3 (the floor)")
+            continue
+        if allowed_min == 0x0303 and not (entry.get("tls12") or entry.get("tls13")):
+            # Excepted target (TLS 1.2 approved) must accept at least TLS 1.2.
+            verdict_rows.append({"id": target_id, "kind": "below-floor",
+                                 "accepted": "below exception minimum"})
+            failures.append(
+                f"{target_id}: does not accept TLSv1.2 "
+                f"(the approved exception minimum)")
+            continue
+
+        # Check the target does not go below its approved minimum.
+        if exception == "TLSv1.2" and entry.get("tls12"):
+            # An excepted target accepting TLS 1.2 is within its approved
+            # minimum — pass, not below-floor. The evaluator must NOT
+            # require TLS 1.3 for a target whose approved minimum is 1.2.
+            pass
+        elif not exception and entry.get("tls12"):
+            # Non-excepted target accepting TLS 1.2 is below the floor.
             verdict_rows.append({"id": target_id, "kind": "below-floor",
                                  "accepted": "TLSv1.2"})
             failures.append(
-                f"{target_id}: accepts TLSv1.2 below the {FLOOR} floor"
-                + ("" if not exception else " (no exception applies)"))
+                f"{target_id}: accepts TLSv1.2 below the {FLOOR} floor")
             continue
-        if not entry.get("tls13"):
-            verdict_rows.append({"id": target_id, "kind": "below-floor",
-                                 "accepted": "none"})
-            failures.append(f"{target_id}: does not accept TLSv1.3")
-            continue
+
         verdict_rows.append({"id": target_id, "kind": "pass",
                              "exception": exception or None})
 
-    policy_revision = str(args.policy.stat().st_size) + "-" + str(args.policy.stat().st_mtime_ns)
+    import hashlib
+    policy_digest = hashlib.sha256(args.policy.read_bytes()).hexdigest()[:16]
     verdict = {
         "build": args.build_sha,
-        "policy_revision": args.policy.read_text().count("\n"),
+        "policy_revision": policy_digest,
         "policy_file": str(args.policy),
         "floor": FLOOR,
         "passed": not failures,
