@@ -116,8 +116,9 @@ func TrustedClient(cfg *tls.Config, pool *x509.CertPool) *tls.Config {
 }
 
 // AssertHandshakeFailsForVersion dials addr with cfg and asserts the
-// handshake fails specifically for a protocol-version reason (not trust,
-// not connectivity). Use after TrustedClient.
+// handshake fails specifically because the server does not support the
+// requested protocol version (not trust, not connectivity, not a
+// cipher-suite mismatch). Use after TrustedClient.
 func AssertHandshakeFailsForVersion(t *testing.T, addr string, cfg *tls.Config) {
 	t.Helper()
 	conn, err := tls.Dial("tcp", addr, cfg)
@@ -126,8 +127,26 @@ func AssertHandshakeFailsForVersion(t *testing.T, addr string, cfg *tls.Config) 
 		t.Fatal("floor-enforcing client connected to a TLS 1.2-only peer")
 	}
 	msg := err.Error()
-	if !contains(msg, "protocol version") && !contains(msg, "no cipher suite") {
-		t.Fatalf("handshake failed for a non-version reason: %v", err)
+	if !contains(msg, "protocol version") {
+		t.Fatalf("handshake failed, but not for a protocol-version reason: %v", err)
+	}
+}
+
+// AssertHandshakeFailsForCipherSuite dials addr with cfg and asserts the
+// handshake fails because no cipher suite is shared — a separate category
+// from a protocol-version rejection. A cipher-only failure does not prove
+// the protocol floor; it indicates a TLS version or cipher incompatibility
+// that may or may not be about versions (OSAC-8702 review finding).
+func AssertHandshakeFailsForCipherSuite(t *testing.T, addr string, cfg *tls.Config) {
+	t.Helper()
+	conn, err := tls.Dial("tcp", addr, cfg)
+	if err == nil {
+		conn.Close()
+		t.Fatal("client connected to a cipher-incompatible peer")
+	}
+	msg := err.Error()
+	if !contains(msg, "no cipher suite") {
+		t.Fatalf("handshake failed, but not for a cipher-suite reason: %v", err)
 	}
 }
 

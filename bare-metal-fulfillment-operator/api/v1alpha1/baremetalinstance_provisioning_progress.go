@@ -197,6 +197,18 @@ func IsProvisionRetrying(cond *metav1.Condition) bool {
 		cond.Reason == HostConditionReasonRetrying
 }
 
+// IsAllocationRetrying reports whether cond marks a BareMetalInstance whose
+// host-allocation attempt failed and is waiting to retry (OSAC-8702). The
+// Allocated condition carries the full error text — including the
+// firmware-upgrade guidance for below-floor BMCs — as its message, which
+// the fulfillment feedback loop projects to the wrapping ClusterOrder.
+func IsAllocationRetrying(cond *metav1.Condition) bool {
+	return cond != nil &&
+		cond.Type == string(HostConditionAllocated) &&
+		cond.Status == metav1.ConditionFalse &&
+		cond.Reason == HostConditionReasonRetrying
+}
+
 // DeriveProvisioningProgress maps a BareMetalInstance's lifecycle conditions to the
 // furthest-advanced provisioning progress, order-independently (each condition is
 // read by type, never by slice position). It is the authoritative,
@@ -225,6 +237,7 @@ func DeriveProvisioningProgress(conds []metav1.Condition) ProvisioningProgress {
 		}
 		if cond.Reason == HostConditionReasonProgressing ||
 			IsProvisionRetrying(cond) ||
+			IsAllocationRetrying(cond) ||
 			cond.Reason == HostConditionReasonPowerSyncRequired ||
 			cond.Reason == "" ||
 			isPendingNetworkConditionReason(ct, cond.Reason) {
@@ -239,6 +252,15 @@ func DeriveProvisioningProgress(conds []metav1.Condition) ProvisioningProgress {
 	//    while its replacement attempt is backing off.
 	if IsProvisionRetrying(apimeta.FindStatusCondition(conds, string(HostConditionProvisionTemplateComplete))) {
 		return ProvisioningProgress{State: StateInProgress, Step: StepProvisioning, Retrying: true}
+	}
+
+	// 2a. Allocation retrying: a failed host-allocation attempt is still in
+	// progress (OSAC-8702). The Allocated condition carries the error text
+	// including firmware-upgrade guidance; the progress state stays
+	// InProgress so the controller keeps retrying and the fulfillment
+	// feedback carries the condition message forward.
+	if IsAllocationRetrying(apimeta.FindStatusCondition(conds, string(HostConditionAllocated))) {
+		return ProvisioningProgress{State: StateInProgress, Step: StepHostAllocation, Retrying: true}
 	}
 
 	// 3. Ready: PowerSynced True is the READY axis — provisioning is complete and the
