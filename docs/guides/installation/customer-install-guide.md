@@ -3236,6 +3236,11 @@ reconciles the `ConfigMap` from those values.
   [secrets management configuration guide](secrets-management-configuration.md).
 - An external Keycloak configured with the `osac` realm, clients, and roles
   through `service.auth` and `service.idp`.
+- **Every external service must offer TLS 1.3** on its HTTPS/TLS endpoint.
+  See the
+  [TLS protocol-version floor](external-services-support-guide.md#24-tls-protocol-version-floor-osac-8702)
+  for the per-service requirements, consequence of not meeting them, and
+  how to check an instance before deploying.
 - A single hub cluster.
 - Networking in a connected deployment, with one `NetworkClass`, IPv4 only.
   Provider networking supports VMaaS and the standard CaaS endpoint lifecycle

@@ -406,8 +406,35 @@ nodes (`token issue time is in the future`). Check with
 own chrony drift independently — that is a cluster-side symptom of the same
 problem.
 
----
+### 2.4 TLS protocol-version floor (OSAC-8702)
 
+OSAC enforces a TLS 1.3 floor on every client it uses to reach external
+services. Each external instance must offer TLS 1.3 on its HTTPS/TLS
+endpoint; an instance that offers only TLS 1.2 or earlier will fail the
+handshake when OSAC's clients connect. The floor is fixed — it cannot be
+lowered through the cluster's `tlsSecurityProfile` or any Helm value.
+
+| Service | Minimum requirement | Consequence of not meeting it | How to check your instance |
+|---|---|---|---|
+| **Keycloak** | `https-protocols` must include `TLSv1.3` | Browser sign-in and the OSAC token exchange fail with a TLS protocol error | `openssl s_client -connect <host>:8443 -tls1_3 </dev/null 2>&1 | grep Protocol` |
+| **PostgreSQL** | `ssl_min_protocol_version` must be `TLSv1.3` or higher | OSAC's database queries fail with a TLS protocol error | `psql "sslmode=require sslminprotocolversion=TLSv1.3" -h <host> -c 'SELECT 1'` |
+| **OpenBao / Vault** | listener `tls_min_version` must be `tls13` | OSAC's secret reads fail with a TLS protocol error | `openssl s_client -connect <host>:8200 -tls1_3 </dev/null 2>&1 | grep Protocol` |
+| **Kafka** | `ssl.enabled.protocols` must include `TLSv1.3` | OSAC's Kafka produce/consume fails with a TLS protocol error | `openssl s_client -connect <host>:9093 -tls1_3 </dev/null 2>&1 | grep Protocol` |
+
+> **Exception process:** if a supported deployment requires an external
+> service that cannot offer TLS 1.3, it goes through the [TLS exception
+> policy](https://github.com/osac-project/osac/blob/main/docs/security/tls-compliance.md)
+> — each exception carries its actual minimum, reason, and owner.
+> Customer-hardware exceptions are out of scope for this guide; they are
+> reviewed per-deployment by the owning OSAC team.
+
+The published compliance statement and the complete exception list live at
+[`docs/security/tls-compliance.md`](https://github.com/osac-project/osac/blob/main/docs/security/tls-compliance.md)
+in the OSAC source. The CI scanner verifies the floor on every full-install
+run and retains the evidence; a deployment that cannot meet it will fail
+installation verification.
+
+---
 ## 3. PostgreSQL
 
 ### 3.1 Requirements
