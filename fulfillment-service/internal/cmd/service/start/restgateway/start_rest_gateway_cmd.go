@@ -28,8 +28,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	healthv1 "google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/status"
 
 	"github.com/osac-project/osac/fulfillment-service/internal/logging"
 	"github.com/osac-project/osac/fulfillment-service/internal/network"
@@ -255,6 +258,9 @@ func (c *runnerContext) run(cmd *cobra.Command, argv []string) error {
 
 func newGatewayMux() *runtime.ServeMux {
 	return runtime.NewServeMux(
+		// OSAC-4385: map RESOURCE_EXHAUSTED to HTTP 429 with a
+		// Retry-After header extracted from the RetryInfo detail.
+		runtime.WithErrorHandler(rateLimitHTTPErrorHandler),
 		runtime.WithMarshalerOption(runtime.MIMEWildcard, &runtime.HTTPBodyMarshaler{
 			Marshaler: &runtime.JSONPb{
 				UseProtoNames: true,
@@ -267,6 +273,38 @@ func newGatewayMux() *runtime.ServeMux {
 			return runtime.DefaultHeaderMatcher(key)
 		}),
 	)
+}
+
+// rateLimitHTTPErrorHandler maps gRPC RESOURCE_EXHAUSTED to HTTP 429
+// with a Retry-After header from the RetryInfo detail (OSAC-4385).
+// All other errors fall through to the default grpc-gateway handler.
+func rateLimitHTTPErrorHandler(
+	ctx context.Context,
+	mux *runtime.ServeMux,
+	marshaler runtime.Marshaler,
+	w http.ResponseWriter,
+	r *http.Request,
+	err error,
+) {
+	st := status.Convert(err)
+	if st.Code() != codes.ResourceExhausted {
+		runtime.DefaultHTTPErrorHandler(ctx, mux, marshaler, w, r, err)
+		return
+	}
+	// Extract the RetryInfo detail for the Retry-After header.
+	for _, detail := range st.Details() {
+		if retryInfo, ok := detail.(*errdetails.RetryInfo); ok && retryInfo.RetryDelay != nil {
+			seconds := int64(retryInfo.RetryDelay.AsDuration().Seconds())
+			if seconds < 1 {
+				seconds = 1
+			}
+			w.Header().Set("Retry-After", fmt.Sprintf("%d", seconds))
+			break
+		}
+	}
+	// Delegate to the default handler for the body; the header is
+	// already set. grpc-gateway maps RESOURCE_EXHAUSTED → 429.
+	runtime.DefaultHTTPErrorHandler(ctx, mux, marshaler, w, r, err)
 }
 
 func (c *runnerContext) handleHealth(
