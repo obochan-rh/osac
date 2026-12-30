@@ -57,6 +57,7 @@ import (
 	"github.com/osac-project/osac/fulfillment-service/internal/metrics"
 	"github.com/osac-project/osac/fulfillment-service/internal/network"
 	"github.com/osac-project/osac/fulfillment-service/internal/provisioners"
+	"github.com/osac-project/osac/fulfillment-service/internal/ratelimit"
 	"github.com/osac-project/osac/fulfillment-service/internal/recovery"
 	"github.com/osac-project/osac/fulfillment-service/internal/servers"
 	"github.com/osac-project/osac/fulfillment-service/internal/servers/audit"
@@ -258,6 +259,8 @@ func Cmd() *cobra.Command {
 	billing.AddFlags(flags)
 	vault.AddBaseFlags(flags)
 	network.AddGrpcKeepaliveFlags(flags)
+	// OSAC-4385: rate-limit flags (all default to disabled)
+	ratelimit.AddFlags(flags)
 	runner.args.services = services.RegisterFlags(flags)
 	return command
 }
@@ -771,7 +774,47 @@ func (c *runnerContext) run(cmd *cobra.Command, argv []string) error { //nolint:
 		return fmt.Errorf("failed to create disabled-service handler: %w", err)
 	}
 
+	// OSAC-4385: rate-limit interceptor (FIRST in the chain).
+	rateLimitConfig, rateLimitErr := ratelimit.FlagsFromFlags(c.flags)
+	if rateLimitErr != nil {
+		return fmt.Errorf("reading rate-limit flags: %w", rateLimitErr)
+	}
+	var rateLimitUnary grpc.UnaryServerInterceptor
+	var rateLimitStream grpc.StreamServerInterceptor
+	if rateLimitConfig.Enabled {
+		proxyCIDRs, cidrErr := ratelimit.ParseCIDRs(rateLimitConfig.TrustedProxyCIDRs)
+		if cidrErr != nil {
+			return fmt.Errorf("parsing rate-limit trusted-proxy CIDRs: %w", cidrErr)
+		}
+		defaultLimiter := ratelimit.NewTokenBucketLimiter(ratelimit.Config{
+			Rate:       rateLimitConfig.Rate,
+			Burst:      rateLimitConfig.Burst,
+			IdleGCTTL:  10 * time.Minute,
+			ExemptKeys: ratelimit.ParseExemptKeys(rateLimitConfig.ExemptKeys),
+		})
+		anonLimiter := ratelimit.NewTokenBucketLimiter(ratelimit.Config{
+			Rate:      rateLimitConfig.AnonymousRate,
+			Burst:     rateLimitConfig.AnonymousBurst,
+			IdleGCTTL: 10 * time.Minute,
+		})
+		rateLimitIntc, intcErr := ratelimit.NewInterceptor(ratelimit.InterceptorConfig{
+			DefaultLimiter:          defaultLimiter,
+			AnonymousLimiter:        anonLimiter,
+			AnonymousMethodPrefixes: anonymousServiceNames(),
+			TrustedProxyCIDRs:       proxyCIDRs,
+			Metrics:                 ratelimit.NewMetrics(c.logger),
+		})
+		if intcErr != nil {
+			return fmt.Errorf("creating rate-limit interceptor: %w", intcErr)
+		}
+		rateLimitUnary = rateLimitIntc.UnaryServer()
+		rateLimitStream = rateLimitIntc.StreamServer()
+		c.logger.InfoContext(ctx, "Rate limiting enabled",
+			"rate", rateLimitConfig.Rate, "burst", rateLimitConfig.Burst)
+	}
+
 	unaryInterceptors := []grpc.UnaryServerInterceptor{
+		rateLimitUnaryInterceptor(rateLimitUnary),
 		panicInterceptor.UnaryServer,
 		metricsInterceptor.UnaryServer,
 		loggingInterceptor.UnaryServer,
@@ -780,6 +823,7 @@ func (c *runnerContext) run(cmd *cobra.Command, argv []string) error { //nolint:
 		authnInterceptor.UnaryServer,
 	}
 	streamInterceptors := []grpc.StreamServerInterceptor{
+		rateLimitStreamInterceptor(rateLimitStream),
 		panicInterceptor.StreamServer,
 		metricsInterceptor.StreamServer,
 		loggingInterceptor.StreamServer,
@@ -1379,3 +1423,35 @@ _NAMES_ - Comma-separated list of Kubernetes service account names that are allo
 administrator permissions. These are intended only for emergency situations, for example when the regular authentication
 mechanisms are not working. The service accounts are expected to be in the namespace where the service is deployed.
 `
+
+// rateLimitUnaryInterceptor returns the rate-limit interceptor if
+// configured, or a pass-through no-op if disabled.
+func rateLimitUnaryInterceptor(configured grpc.UnaryServerInterceptor) grpc.UnaryServerInterceptor {
+	if configured != nil {
+		return configured
+	}
+	return func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+		return handler(ctx, req)
+	}
+}
+
+// rateLimitStreamInterceptor returns the rate-limit stream interceptor
+// if configured, or a pass-through no-op if disabled.
+func rateLimitStreamInterceptor(configured grpc.StreamServerInterceptor) grpc.StreamServerInterceptor {
+	if configured != nil {
+		return configured
+	}
+	return func(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+		return handler(srv, ss)
+	}
+}
+
+// anonymousServiceNames returns the gRPC service full-name prefixes
+// for the anonymous endpoints that use the higher-bucket limiter.
+func anonymousServiceNames() []string {
+	return []string{
+		"/osac.public.v1.Capabilities",
+		"/osac.public.v1.JsonWebKeySet",
+		"/grpc.health.v1.Health",
+	}
+}
