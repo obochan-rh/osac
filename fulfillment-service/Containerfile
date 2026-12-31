@@ -9,7 +9,7 @@ ARG DEBUG=false
 # repo (see root .gitignore); `go mod download` below regenerates it inside
 # the build using the go.sum files already copied in per module.
 WORKDIR /opt/app-root/src
-COPY --chown=1001:1001 go.work ./
+COPY --chown=1001:1001 go.work go.work.sum ./
 COPY --chown=1001:1001 proto/go.mod proto/go.sum proto/
 COPY --chown=1001:1001 fulfillment-service/go.mod fulfillment-service/go.sum fulfillment-service/
 COPY --chown=1001:1001 bare-metal-fulfillment-operator/go.mod bare-metal-fulfillment-operator/go.sum bare-metal-fulfillment-operator/
